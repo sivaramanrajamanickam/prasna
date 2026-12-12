@@ -270,6 +270,11 @@ Return ONLY a JSON array (no prose, no code fence). Each item:
         appendLine("Ayanamsa ${c.settings.ayanamsa.label} ${dms(c.ayanamsa, false)}; nodes ${c.settings.node.label}; Gulika method ${c.settings.gulika.label}")
         appendLine("Lagna: ${c.lagnaSign.english} ${dms(c.lagna)} (lord ${c.lagnaSign.lord.english}, ${c.lagnaSign.modality.name.lowercase()}, ${c.lagnaSign.rising.name.lowercase()})")
         c.arudha?.let { appendLine("Arudha (sign touched by querent): ${it.english}") }
+        c.tamil?.let { t ->
+            t.jamakkol?.let { j -> appendLine("JAMAKKOL (Tamil): Udhayam ${j.udhayam.english}, Aarudam ${j.aarudam.english}" + (j.aarudamNumber?.let { n -> " (number $n)" } ?: " (clock minute)") + ", Surya veedhi ${j.veedhi.english}, Kavippu ${j.kavippu.english}, ${if (j.isDay) "day" else "night"} jamam ${j.jamam}; jama grahas: " + j.jamaGrahas.joinToString { g -> "${if (g.planet == app.prasna.core.Planet.RAHU) "Snake" else g.planet.english} ${g.sign.english} (${"%.1f".format(g.longitude)}°)" }) }
+            appendLine("PRASNA MARGA: Vithi ${t.chatra.vithi.english}" + (t.chatra.chatra?.let { ch -> ", Chatra ${ch.english}" } ?: ", Chatra not computed (no Arudha)"))
+            t.panchaPakshi?.let { pp -> appendLine("PANCHA PAKSHI: ${if (pp.isDay) "day" else "night"} yama ${pp.yama} part ${pp.subPeriod}; " + (if (pp.birds.isEmpty()) "waning-half tables not loaded" else pp.birds.joinToString { b -> "${b.bird.english} ${b.main.english}/${b.sub.english}" })) }
+        }
         appendLine("PLANETS (sidereal):")
         c.planets.filter { it.planet.isClassical }.forEach {
             appendLine("- ${it.planet.english}: ${it.sign.english} ${it.degreeText}, house ${it.house}, ${it.nakshatraName} pada ${it.pada}, star lord ${it.starLord.english}, sub ${it.subLord.english}, ${it.dignity}${if (it.retrograde) ", retrograde" else ""}${if (it.combust) ", combust" else ""}, navamsa ${it.navamsa.english}, speed ${"%.3f".format(it.speed)}°/day")

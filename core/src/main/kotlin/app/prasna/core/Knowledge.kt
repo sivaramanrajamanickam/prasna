@@ -212,6 +212,27 @@ object Knowledge {
         out += KnowledgeFact("kp-sub", "KP",
             "Each nakshatra (13°20') is divided into 9 subs in proportion to Vimshottari years (out of 120), starting from the star lord. With sign boundaries this gives 249 horary divisions.",
             cite("KP6"))
+        out += KnowledgeFact("jk-udhayam", "Jamakkol",
+            "Udhayam: the day (sunrise to sunset) and the night are each divided into 12 equal parts. At sunrise the Sun's own sign is rising, shortened by the Sun's progress through it (about 2 minutes per Tamil date); at sunset the count starts from the 7th sign.",
+            cite("JKB"))
+        out += KnowledgeFact("jk-aarudam", "Jamakkol",
+            "Aarudam: every 5 minutes of the clock is one sign, starting from Mesha at minute 0 (12 signs an hour). With a number 1-108, each sign holds 9 numbers (padas).",
+            cite("JKB"))
+        out += KnowledgeFact("jk-veedhi", "Jamakkol",
+            "Surya veedhi: Sun in Rishabha to Simha = Mesha veedhi; Sun in Kanni, Thula, Meena, Mesha = Rishabha veedhi; Sun in Vrischika to Kumbha = Mithuna veedhi.",
+            cite("JKB"))
+        out += KnowledgeFact("jk-kavippu", "Jamakkol",
+            "Kavippu: count from Aarudam to the veedhi sign; the same count from Udhayam gives Kavippu. Kavippu on Udhayam is the strongest denial; in the house of the question it denies that matter.",
+            cite("JKG"))
+        out += KnowledgeFact("jk-jama", "Jamakkol",
+            "Jama grahas, in fixed order: Sun, Mars, Jupiter, Mercury, Venus, Saturn, Moon, Snake. Each stands 45° from the next and the ring moves backward one 45° step every 1½-hour jamam.",
+            cite("RVL"))
+        out += KnowledgeFact("pm-chatra", "Prasna",
+            "Vithi rasi follows the Sun as in the Surya veedhi table. Chatra: as far as the Udaya lagna is from the Arudha, so far is the Chatra from the Vithi rasi.",
+            cite("PM"))
+        out += KnowledgeFact("pp-yama", "Pancha Pakshi",
+            "The day and the night each have 5 yamas (about 2 h 24 min). In each yama a bird is Ruling, Eating, Walking, Sleeping or Dying; each yama has 5 sub-periods, the first matching the main activity, the rest following Ruling, Eating, Walking, Sleeping, Dying.",
+            cite("PPK"))
         return out
     }
 }

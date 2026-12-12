@@ -191,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Cast the Prasna chart for [atMillis] (now by default), judge it with the rulebook, then ask
      * Claude if a key is set. [category] null = work it out from the text.
      */
-    fun ask(question: String, category: Category?, arudha: Sign?, kpNumber: Int?, atMillis: Long?, onReady: (String) -> Unit) {
+    fun ask(question: String, category: Category?, arudha: Sign?, kpNumber: Int?, atMillis: Long?, jamakkolNumber: Int? = null, onReady: (String) -> Unit) {
         if (asking) return
         asking = true
         viewModelScope.launch {
@@ -203,9 +203,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else Category.guess(question)
                 aiWorking = null
                 val reading = withContext(Dispatchers.Default) {
-                    val chart = ChartBuilder.build(atMillis ?: System.currentTimeMillis(), place, calc, arudha, kpNumber)
-                    val (findings, verdict, kp) = RuleEngine.evaluate(chart, cat)
-                    Reading(UUID.randomUUID().toString(), System.currentTimeMillis(), question.ifBlank { cat.label }, cat, chart, findings, verdict, kp)
+                    val chart = ChartBuilder.build(atMillis ?: System.currentTimeMillis(), place, calc, arudha, kpNumber, jamakkolNumber)
+                    val ev = RuleEngine.evaluate(chart, cat)
+                    Reading(UUID.randomUUID().toString(), System.currentTimeMillis(), question.ifBlank { cat.label }, cat, chart, ev.findings, ev.verdict, ev.kpVerdict, ev.tamilVerdict)
                 }
                 saveReading(reading)
                 asking = false

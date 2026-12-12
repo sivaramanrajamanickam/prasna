@@ -122,6 +122,8 @@ fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boo
         c.gulikaVariants.forEach { (m, lon) -> KeyValue(m.label.take(18), if (lon.isNaN()) "—" else "${Sign.of(lon).english} ${dms(lon)}") }
     }
 
+    c.tamil?.let { TamilSection(c, it, tamil) }
+
     SectionTitle("Aspects")
     InfoCard {
         Text("Vedic (graha drishti, whole sign)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -184,3 +186,61 @@ fun Table(header: List<String>, rows: List<List<String>>, widths: List<Dp>) {
 
 @Composable
 fun SpacerW(w: Dp) = androidx.compose.foundation.layout.Spacer(Modifier.width(w))
+
+
+/** Jamakkol (inner = transit planets, outer = jama grahas), Prasna Marga Chatra/Vithi and Pancha Pakshi. */
+@Composable
+fun TamilSection(c: PrasnaChart, t: app.prasna.core.TamilCalc, tamil: Boolean) {
+    val jk = t.jamakkol
+    SectionTitle("Tamil Prasannam: Jamakkol")
+    if (jk == null) { Text("Needs sunrise and sunset for this place.", fontSize = 13.sp); return }
+    val m = mutableMapOf<Sign, MutableList<ChartItem>>()
+    fun add(s: Sign, i: ChartItem) { m.getOrPut(s) { mutableListOf() }.add(i) }
+    val gold = androidx.compose.ui.graphics.Color(0xFFB86E00)
+    val red = androidx.compose.ui.graphics.Color(0xFFC62828)
+    add(jk.udhayam, ChartItem(if (tamil) "உத" else "Ud", androidx.compose.ui.graphics.Color(0xFF8E2450), bold = true))
+    add(jk.aarudam, ChartItem(if (tamil) "ஆரூ" else "Aa", gold, bold = true))
+    add(jk.kavippu, ChartItem(if (tamil) "கவி" else "Kv", red, bold = true))
+    c.planets.filter { it.planet in Planet.NINE }.forEach { add(it.sign, ChartItem(it.planet.short, planetColor(it.planet))) }
+    jk.jamaGrahas.forEach { g -> add(g.sign, ChartItem("(" + (if (g.planet == Planet.RAHU) "Sn" else g.planet.short) + ")", androidx.compose.ui.graphics.Color(0xFF6D4C41))) }
+    AstroChart(
+        m, jk.udhayam, ChartStyle.SOUTH, centreTitle = "Jamakkol",
+        centreLines = listOf(fmtTime(c, c.utcMillis, "d MMM yyyy"), fmtTime(c, c.utcMillis, "h:mm a"), "${if (jk.isDay) "Day" else "Night"} jamam ${jk.jamam}", "${jk.veedhi.english} veedhi"),
+        modifier = Modifier.padding(vertical = 8.dp), showTamil = tamil,
+    )
+    Text("Ud = Udhayam, Aa = Aarudam, Kv = Kavippu; planets in brackets are the outer jama grahas (Sn = Snake), the rest are the inner (transit) planets.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    InfoCard {
+        KeyValue("Udhayam", "${jk.udhayam.english} (${jk.udhayam.tamil}), ${fmtTime(c, jk.udhayamStartMillis)}–${fmtTime(c, jk.udhayamEndMillis)}")
+        KeyValue("Aarudam", "${jk.aarudam.english} (${jk.aarudam.tamil})" + (jk.aarudamNumber?.let { ", number $it" } ?: ", from the clock minute"))
+        KeyValue("Surya veedhi", "${jk.veedhi.english} veedhi (Sun in ${c.p(Planet.SUN).sign.english})")
+        KeyValue("Kavippu", "${jk.kavippu.english} (${jk.kavippu.tamil}), house ${app.prasna.core.houseFrom(jk.udhayam, jk.kavippu)} from Udhayam")
+        KeyValue("Jamam", "${if (jk.isDay) "Day" else "Night"} ${jk.jamam} of 8 · ring lord ${jk.jamaLord.english}")
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        Text("Jama grahas (outer ring)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        jk.jamaGrahas.forEach { g ->
+            KeyValue(if (g.planet == Planet.RAHU) "Snake (Pambu)" else g.planet.english,
+                "${g.sign.english} · ${dms(g.longitude)}" + if (g.rawSign != g.sign) " (in ${g.rawSign.english}, a fixed sign, read in ${g.sign.english})" else "")
+        }
+        Text("Ring convention: at 06:00 local time the weekday lord stands at 0° Aries and every jama graha moves back 0.5° a minute. Traditions differ on this detail.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    SectionTitle("Prasna Marga: Vithi and Chatra")
+    InfoCard {
+        KeyValue("Vithi rasi", "${t.chatra.vithi.english} (from the Sun in ${c.p(Planet.SUN).sign.english})")
+        KeyValue("Chatra rasi", t.chatra.chatra?.english ?: "Touch an Arudha sign when asking to get the Chatra")
+    }
+
+    t.panchaPakshi?.let { pp ->
+        SectionTitle("Pancha Pakshi (five birds)")
+        InfoCard {
+            KeyValue("Now", "${if (pp.isDay) "Day" else "Night"} yama ${pp.yama} of 5, part ${pp.subPeriod} of 5 (${fmtTime(c, pp.yamaStartMillis)}–${fmtTime(c, pp.yamaEndMillis)})")
+            KeyValue("Half of month", if (pp.waxing) "Shukla (waxing)" else "Krishna (waning)")
+            if (pp.birds.isNotEmpty()) Table(
+                listOf("Bird", "Activity", "Sub-activity"),
+                pp.birds.map { b -> listOf(if (tamil) b.bird.tamil else b.bird.english, if (tamil) b.main.tamil else b.main.english, if (tamil) b.sub.tamil else b.sub.english) },
+                listOf(100.dp, 100.dp, 110.dp),
+            )
+            Text(pp.note, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}

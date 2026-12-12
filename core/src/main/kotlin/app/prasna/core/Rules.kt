@@ -85,11 +85,15 @@ data class Reading(
     val findings: List<Finding>,
     val verdict: Verdict,
     val kpVerdict: Verdict,
+    /** Tamil Prasannam (Jamakkol) verdict; null for readings saved before it existed. */
+    val tamilVerdict: Verdict? = null,
     /** Claude's answer (Markdown), when an API key is set. */
     val aiAnswer: String? = null,
     val aiSources: List<WebSource> = emptyList(),
     val aiModel: String? = null,
 )
+
+data class Evaluation(val findings: List<Finding>, val verdict: Verdict, val kpVerdict: Verdict, val tamilVerdict: Verdict)
 
 @Serializable
 data class WebSource(val title: String, val url: String)
@@ -101,7 +105,7 @@ object RuleEngine {
     private val KENDRA = setOf(1, 4, 7, 10)
     private val DUSTHANA = setOf(6, 8, 12)
 
-    fun evaluate(c: PrasnaChart, cat: Category): Triple<List<Finding>, Verdict, Verdict> {
+    fun evaluate(c: PrasnaChart, cat: Category): Evaluation {
         val f = mutableListOf<Finding>()
         val k = cat.karya.first()
         val kSign = c.signOfHouse(k)
@@ -228,8 +232,85 @@ object RuleEngine {
             kpScore <= -2 -> "KP: the cuspal sub-lord denies or blocks the matter."
             else -> "KP: mixed signification; judge with the ruling planets and dasa/transit timing."
         })
-        return Triple(f, verdict, kpVerdict)
+        // Tamil Prasannam: separate verdict, never mixed into the classical score.
+        val tf = tamilFindings(c, cat)
+        f += tf
+        val tScore = tf.sumOf { it.weight }
+        val tamilVerdict = Verdict(tScore, label(tScore), when {
+            tf.any { it.id == "jk-kavippu-udhayam" } -> "Jamakkol: Kavippu covers the Udhayam, which denies the matter."
+            tScore >= 2 -> "Jamakkol: Udhayam, Aarudam and Kavippu support the matter."
+            tScore <= -2 -> "Jamakkol: the matter is obstructed (see Kavippu and Aarudam)."
+            else -> "Jamakkol: mixed; read the jama grahas and the inner planets together."
+        })
+        return Evaluation(f, verdict, kpVerdict, tamilVerdict)
     }
+
+    fun tamilFindings(c: PrasnaChart, cat: Category): List<Finding> {
+        val out = mutableListOf<Finding>()
+        val t = c.tamil ?: return out
+        val jk = t.jamakkol
+        val T = SystemTag.TAMIL
+        if (jk != null) {
+            val ud = jk.udhayam
+            val ul = ud.lord
+            val kHouse = houseFrom(ud, jk.kavippu)
+            val aHouse = houseFrom(ud, jk.aarudam)
+            val src = listOf(cite("JKG"), cite("JKB"), cite("RVL"))
+            out += Finding("jk-setup", "Jamakkol: Udhayam ${ud.english}, Aarudam ${jk.aarudam.english}, Kavippu ${jk.kavippu.english}",
+                "Udhayam ${ud.english} (${ud.tamil}) rises in this period; Aarudam ${jk.aarudam.english}" + (jk.aarudamNumber?.let { " from your number $it" } ?: " from the clock minute") +
+                    "; the Sun's path is ${jk.veedhi.english} veedhi, so counting the same ${houseFrom(jk.aarudam, jk.veedhi)} signs from Udhayam puts Kavippu in ${jk.kavippu.english}. Udhayam stands for the matter asked and its future; Aarudam for the querent's intention and its past.",
+                0, T, src)
+            when {
+                jk.kavippu == ud -> out += Finding("jk-kavippu-udhayam", "Kavippu falls on the Udhayam",
+                    "Kavippu \"carries the weight of ten Rahus\". On the Udhayam itself it is the strongest denial: the matter does not come about.", -5, T, src)
+                kHouse in cat.karya -> out += Finding("jk-kavippu-karya", "Kavippu in house $kHouse from Udhayam (the house of the question)",
+                    "Kavippu covering the house that owns the question denies that matter.", -3, T, src)
+                c.p(ul).sign == jk.kavippu -> out += Finding("jk-kavippu-lord", "Kavippu with the Udhayam lord ${ul.english}",
+                    "The Udhayam lord sits under Kavippu: the matter is damaged through its own lord.", -2, T, src)
+                else -> out += Finding("jk-kavippu-free", "Kavippu in house $kHouse, away from the question",
+                    "Kavippu in an unrelated house is not a denial.", 1, T, src)
+            }
+            if (aHouse in setOf(6, 8, 12)) out += Finding("jk-aarudam-dusthana", "Aarudam in the $aHouse${ordSuffix(aHouse)} from Udhayam",
+                "Aarudam in the 6th, 8th or 12th from Udhayam is read as unfavourable: the intention and the outcome are at odds.", -2, T, src)
+            else out += Finding("jk-aarudam", "Aarudam in house $aHouse from Udhayam", "Not in the 6th, 8th or 12th, so no obstruction from the Aarudam.", 1, T, src)
+            val lp = c.p(ul)
+            when {
+                lp.dignityScore >= 3 -> out += Finding("jk-lord-strong", "Udhayam lord ${ul.english} is ${lp.dignity.lowercase()}", "A strong Udhayam lord supports a favourable answer.", 2, T, src)
+                lp.dignityScore <= -4 -> out += Finding("jk-lord-weak", "Udhayam lord ${ul.english} is debilitated", "A debilitated Udhayam lord makes a 'yes' hard to obtain.", -2, T, src)
+                else -> Unit
+            }
+            val lordHouse = houseFrom(ud, lp.sign)
+            val l10 = ud.plus(9).lord; val l11 = ud.plus(10).lord
+            if (lordHouse in setOf(10, 11) || lp.sign == c.p(l10).sign || lp.sign == c.p(l11).sign)
+                out += Finding("jk-lord-10-11", "Udhayam lord linked to the 10th/11th from Udhayam",
+                    "${ul.english} is in house $lordHouse from Udhayam" + (if (lp.sign == c.p(l10).sign || lp.sign == c.p(l11).sign) ", together with the lord of the 10th or 11th" else "") + ". Connection to the 10th or 11th supports success.", 2, T, src)
+            out += Finding("jk-lord-mind", "Udhayam lord ${ul.english} in house $lordHouse from Udhayam",
+                "The house of the Udhayam lord shows what is on the querent's mind: ${Knowledge.HOUSE_MEANINGS.getOrNull(lordHouse - 1) ?: ""}.", 0, T, src)
+            val inner = c.planets.filter { it.planet in Planet.NINE && it.sign == ud }.map { it.planet.english }
+            val outer = jk.jamaGrahas.filter { it.sign == ud }.map { if (it.planet == Planet.RAHU) "Snake" else it.planet.english }
+            if (inner.isNotEmpty() || outer.isNotEmpty()) out += Finding("jk-in-udhayam", "In the Udhayam: " + (inner + outer.map { "$it (jama)" }).joinToString(),
+                "Planets in the Udhayam colour the answer directly: benefics help, malefics obstruct.", 0, T, src)
+        }
+        // Prasna Marga Chatra / Vithi.
+        val ch = t.chatra
+        if (ch.chatra != null) {
+            val inCh = c.planets.filter { it.planet in Planet.NINE && it.sign == ch.chatra }.map { it.planet.english }
+            out += Finding("pm-chatra", "Chatra rasi ${ch.chatra.english} (Vithi ${ch.vithi.english})",
+                "As far as the Udaya lagna is from the Arudha, so far is the Chatra from the Vithi rasi of the Sun. " +
+                    (if (inCh.isEmpty()) "No planet occupies the Chatra." else "In the Chatra: ${inCh.joinToString()}.") +
+                    " Prasna Marga reads Udaya, Arudha and Chatra together; malefics in the Chatra spoil the matter.",
+                0, SystemTag.KERALA, listOf(cite("PM")))
+        }
+        // Pancha Pakshi (information only).
+        t.panchaPakshi?.let { pp ->
+            out += Finding("pp-now", "Pancha Pakshi: ${if (pp.isDay) "day" else "night"} yama ${pp.yama}, part ${pp.subPeriod}",
+                if (pp.birds.isEmpty()) pp.note else pp.birds.joinToString("; ") { "${it.bird.english} ${it.main.english.lowercase()} (sub: ${it.sub.english.lowercase()})" } +
+                    ". Act when your own bird is ruling or eating.", 0, T, listOf(cite("PPK")))
+        }
+        return out
+    }
+
+    private fun ordSuffix(n: Int) = when (n) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
 
     private fun strength(id: String, title: String, p: PlanetInfo, role: String): Finding {
         var w = 0

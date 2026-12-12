@@ -74,6 +74,7 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     var arudha by rememberSaveable { mutableStateOf<Sign?>(null) }
     var kpNumber by rememberSaveable { mutableStateOf("") }
+    var jkNumber by rememberSaveable { mutableStateOf("") }
     var customTime by rememberSaveable { mutableStateOf<Long?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
@@ -124,7 +125,7 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
         }
 
         TextButton(onClick = { advanced = !advanced }, modifier = Modifier.padding(top = 4.dp)) {
-            Text("Arudha, KP number and time")
+            Text("Arudha, KP / Jamakkol number and time")
             Icon(if (advanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
         }
         AnimatedVisibility(advanced) {
@@ -140,6 +141,12 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
                     label = { Text("KP horary number (1–249, optional)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     supportingText = { Text("Ask the person for a number from 1 to 249; it fixes the KP Lagna.") },
+                )
+                OutlinedTextField(
+                    jkNumber, { jkNumber = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(),
+                    label = { Text("Jamakkol number (1–108, optional)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = { Text("Fixes the Jamakkol Aarudam; left empty, the clock minute is used.") },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     Text(customTime?.let { "Chart time: " + DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a").format(Instant.ofEpochMilli(it).atZone(zone)) } ?: "Chart time: the moment you tap Ask", Modifier.weight(1f), fontSize = 13.sp)
@@ -159,7 +166,7 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
-                vm.ask(question.trim(), category, arudha, kpNumber.toIntOrNull()?.takeIf { it in 1..249 }, customTime) { id -> nav.push(Screen.ReadingDetail(id)) }
+                vm.ask(question.trim(), category, arudha, kpNumber.toIntOrNull()?.takeIf { it in 1..249 }, customTime, jkNumber.toIntOrNull()?.takeIf { it in 1..108 }) { id -> nav.push(Screen.ReadingDetail(id)) }
             },
             enabled = !vm.asking, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp),
         ) {

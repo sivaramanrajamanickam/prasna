@@ -67,6 +67,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
 
             VerdictCard("Classical Prasna (built-in rulebook)", r.verdict)
             VerdictCard("KP horary", r.kpVerdict)
+            r.tamilVerdict?.let { VerdictCard("Tamil Jamakkol", it) }
 
             SectionTitle("Claude's cited answer")
             InfoCard {
@@ -179,7 +180,7 @@ private fun shareText(r: Reading): String = buildString {
     appendLine("Prasna: ${r.question}")
     appendLine("${fmtTime(r.chart, r.chart.utcMillis, "d MMM yyyy, h:mm a")} · ${r.chart.place.name}")
     appendLine("Lagna ${r.chart.lagnaSign.english}, Moon in ${r.chart.panchanga.nakshatraName}, hora of ${r.chart.panchanga.horaLord.english}")
-    appendLine("Classical: ${r.verdict.label} (${r.verdict.score}). KP: ${r.kpVerdict.label}.")
+    appendLine("Classical: ${r.verdict.label} (${r.verdict.score}). KP: ${r.kpVerdict.label}." + (r.tamilVerdict?.let { " Jamakkol: ${it.label}." } ?: ""))
     r.aiAnswer?.let { appendLine(); appendLine(it.replace(Regex("\\[(F|L):[^\\]]+]"), "")) }
     appendLine()
     appendLine("Rules applied:")

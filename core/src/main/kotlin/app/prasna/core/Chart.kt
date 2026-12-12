@@ -107,6 +107,8 @@ data class PrasnaChart(
     val notes: List<CalcNote>,
     /** Tropical apparent longitudes, kept for the NASA JPL comparison. */
     val tropical: Map<Planet, Double>,
+    /** Tamil Prasannam (Jamakkol, Pancha Pakshi) and Prasna Marga Chatra/Vithi. */
+    val tamil: TamilCalc? = null,
 ) {
     fun p(planet: Planet): PlanetInfo = planets.first { it.planet == planet }
     fun house(n: Int): HouseInfo = houses[(n - 1).mod(12)]
@@ -143,6 +145,7 @@ object ChartBuilder {
         settings: CalcSettings,
         arudha: Sign? = null,
         kpNumber: Int? = null,
+        jamakkolNumber: Int? = null,
     ): PrasnaChart {
         val t = Ephemeris.time(utcMillis)
         val (_, _, eps) = Ephemeris.tilt(t)
@@ -280,6 +283,17 @@ object ChartBuilder {
             planets, houses, panchanga, gulika, gulikaVariants, special, arudha,
             kpAyan, kpCusps, kpNumber, significators, ruling, vedicAspects, tajika, yogas, notes,
             bodies.associate { it.planet to it.tropical },
+            tamil(utcMillis, place, day, weekday, panchanga.moonWaxing, sunSid, lagnaSign, arudha, jamakkolNumber),
+        )
+    }
+
+    private fun tamil(utc: Long, place: Place, day: Ephemeris.SunTimes?, weekday: Int, waxing: Boolean, sunSid: Double, lagnaSign: Sign, arudha: Sign?, number: Int?): TamilCalc {
+        val sun = day?.let { Tamil.SunTimesLite(it.sunriseMillis, it.sunsetMillis, it.nextSunriseMillis) }
+        val vithi = Tamil.vithi(Sign.of(sunSid))
+        return TamilCalc(
+            runCatching { Tamil.jamakkol(utc, place, sun, sunSid, number) }.getOrNull(),
+            runCatching { Tamil.panchaPakshi(utc, sun, weekday, waxing) }.getOrNull(),
+            ChatraVithi(vithi, arudha?.let { Tamil.chatra(lagnaSign, it, vithi) }),
         )
     }
 

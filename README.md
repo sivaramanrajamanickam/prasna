@@ -14,6 +14,8 @@ A Prasna (horary astrology) app for Android. Ask a question, and the app casts t
 - **Import your books**: pick a Prasna PDF (scanned or text, any language); Claude reads the pages and extracts rules with chapter, verse and page. You review them, then they are stored in your Google Sheet.
 - **Google Sheets**: one spreadsheet “Prasna Rules & Knowledge” with tabs Rules, Sources, Knowledge (sign lords, exaltation, friendships, karakas, combustion, nakshatras, hora order…) and Readings.
 - **NASA JPL check**: Settings → Accuracy compares the app's positions with NASA JPL Horizons. CI also runs this check on every push (job `nasa-jpl-check`).
+- **Tamil Prasannam**: Jamakkol with Udhayam, Aarudam (clock minute or a number 1–108), Surya veedhi, Kavippu and the eight jama grahas on an outer ring, shown on its own South Indian chart, with its own verdict. Prasna Marga Vithi and Chatra rasi. Pancha Pakshi activities of the five birds (waxing-half tables; waning-half tables still to be verified).
+- **Invocation**: Ganesha, Guru vandana, Agastya, Parashara, Dakshinamurthy, Vaidyanathar and Saraswati mantras, each 9 times, looping; the Om is synthesised in the app, the rest uses the phone's Hindi voice.
 - **Temple mode** (optional): animated gopuram and deepam background, or your own picture, plus your own chant audio file looping softly.
 
 ## Accuracy
