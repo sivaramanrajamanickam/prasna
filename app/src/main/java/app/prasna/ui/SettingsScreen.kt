@@ -178,6 +178,7 @@ fun SettingsScreen(vm: MainViewModel, nav: Nav) {
                     Slider(vm.chantVolume, { vm.updateChantVolume(it) }, valueRange = 0f..1f)
                 }
                 Text("Use a chant recording you have the right to use, for example one you downloaded or recorded.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { nav.push(Screen.Invocation) }, modifier = Modifier.padding(top = 6.dp)) { Text("Open the invocation chants (each 9 times, looping)") }
             }
 
             SectionTitle("Accuracy")

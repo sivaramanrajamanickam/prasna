@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import app.prasna.core.Citation
 import app.prasna.ui.AskScreen
 import app.prasna.ui.ChantPlayer
+import app.prasna.ui.InvocationPlayer
+import app.prasna.ui.InvocationScreen
 import app.prasna.ui.ChartDetails
 import app.prasna.ui.CitationDialog
 import app.prasna.ui.CrashesScreen
@@ -113,7 +115,9 @@ class MainActivity : ComponentActivity() {
                     vm.googleResolution?.pendingIntent?.let { google.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
                 }
 
-                ChantPlayer(vm.chantUri, vm.templeMode && vm.chantOn, vm.chantVolume)
+                val invocation = remember { InvocationPlayer(applicationContext) }
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { invocation.release() } }
+                ChantPlayer(vm.chantUri, vm.templeMode && vm.chantOn && !invocation.playing, vm.chantVolume)
                 Box(Modifier.fillMaxSize()) {
                     if (vm.templeMode) TempleBackground(vm.templeImage)
                     Scaffold(
@@ -164,6 +168,7 @@ class MainActivity : ComponentActivity() {
                                         is Screen.ImportUri -> ImportScreen(vm, nav, initialUri = Uri.parse(screen.uri))
                                         is Screen.Verify -> VerifyScreen(vm, nav, screen.readingId)
                                         Screen.Crashes -> CrashesScreen(nav)
+                                        Screen.Invocation -> InvocationScreen(invocation, nav)
                                     }
                                 }
                             }

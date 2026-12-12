@@ -10,6 +10,7 @@ sealed interface Screen {
     data class ImportUri(val uri: String) : Screen
     data class Verify(val readingId: String?) : Screen
     data object Crashes : Screen
+    data object Invocation : Screen
 }
 
 enum class Tab(val label: String) { ASK("Ask"), CHART("Chart"), LIBRARY("Library"), HISTORY("History") }

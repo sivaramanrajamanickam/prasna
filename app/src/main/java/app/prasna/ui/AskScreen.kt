@@ -87,6 +87,7 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
             }
             IconButton(onClick = { nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
         }
+        androidx.compose.material3.FilledTonalButton(onClick = { nav.push(Screen.Invocation) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("🪔  Invocation before reading (Ganesha to Saraswati)") }
         AssistChip(onClick = { nav.push(Screen.PlacePicker) }, label = { Text(vm.place.name, maxLines = 1) }, leadingIcon = { Icon(Icons.Filled.Place, null, Modifier.size(18.dp)) }, modifier = Modifier.padding(top = 6.dp))
 
         // Live chart of this moment.
