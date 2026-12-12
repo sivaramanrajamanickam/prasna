@@ -26,7 +26,7 @@ object GoogleAuth {
     fun request(email: String?): AuthorizationRequest =
         AuthorizationRequest.builder()
             .setRequestedScopes(scopes)
-            .apply { if (!email.isNullOrBlank()) setAccount(Account(email, "com.google")) }
+            .apply { if (!email.isNullOrBlank() && '@' in email) setAccount(Account(email, "com.google")) }
             .build()
 
     /** May return a result that needs the user (hasResolution) the first time. */

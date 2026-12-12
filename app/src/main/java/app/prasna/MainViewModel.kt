@@ -265,7 +265,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onGoogleAuthorized(result: AuthorizationResult) {
         googleResolution = null
         val token = result.accessToken ?: run { message = "Google did not return access. Try again."; return }
-        GoogleAuth.emailOf(result)?.let { googleEmail = it; prefs.googleEmail = it }
+        // The Authorization API often returns no email; still remember that Google is connected.
+        val email = GoogleAuth.emailOf(result) ?: googleEmail ?: "your Google account"
+        googleEmail = email; prefs.googleEmail = email
         viewModelScope.launch { syncWith(token, full = true) }
     }
 
