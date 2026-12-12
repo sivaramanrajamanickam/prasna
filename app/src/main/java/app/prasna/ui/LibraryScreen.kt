@@ -58,6 +58,7 @@ import app.prasna.core.Citation
 import app.prasna.core.Knowledge
 import app.prasna.core.Sources
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(vm: MainViewModel, nav: Nav) {
     var tab by rememberSaveable { mutableStateOf(0) }
