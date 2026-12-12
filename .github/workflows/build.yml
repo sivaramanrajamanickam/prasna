@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests (chart engine, rules)
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test --stacktrace --no-daemon
+      - name: Build APK
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: prasna-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  nasa-jpl-check:
+    # Compares planet positions with NASA JPL Horizons (fails if any differs by more than 1 arcminute).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compare with JPL Horizons
+        env:
+          HORIZONS_CHECK: "1"
+          JVM_ONLY: "1"
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test --tests 'app.prasna.core.HorizonsTest' --stacktrace --no-daemon --rerun-tasks

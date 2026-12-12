@@ -1,0 +1,112 @@
+package app.prasna.core
+
+import kotlinx.serialization.Serializable
+
+/** How exactly a citation has been located in the book. */
+@Serializable
+enum class Precision(val label: String) {
+    VERSE("Verse/page pinned"),
+    CHAPTER("Chapter located, verse not pinned"),
+    BOOK("Book-level reference, chapter and verse not yet pinned"),
+}
+
+@Serializable
+enum class SystemTag(val label: String) {
+    CLASSICAL("Classical Prasna"),
+    KERALA("Kerala Prasna"),
+    TAJIKA("Tajika"),
+    KP("Krishnamurti Paddhati"),
+    TAMIL("Tamil Prasannam"),
+    PARASHARI("Parashari (supporting)"),
+    ASTRONOMY("Astronomy / calculation"),
+}
+
+@Serializable
+data class Source(
+    val id: String,
+    val title: String,
+    val author: String,
+    val translator: String = "",
+    val language: String = "Sanskrit",
+    val system: SystemTag = SystemTag.CLASSICAL,
+    /** Where the reader can look the book up. Never a pirated copy. */
+    val link: String = "",
+    val note: String = "",
+)
+
+@Serializable
+data class Citation(
+    val sourceId: String,
+    val location: String = "",
+    val precision: Precision = Precision.BOOK,
+    /** Page number in an imported PDF, when the rule came from one. */
+    val page: Int? = null,
+)
+
+private fun archive(q: String) = "https://archive.org/search?query=" + q.replace(' ', '+')
+
+object Sources {
+    val ALL: List<Source> = listOf(
+        Source("PM", "Prasna Marga", "Harihara (Kerala, 1649 CE)", "B.V. Raman (Parts I and II)", "Sanskrit / English",
+            SystemTag.KERALA, archive("prasna marga"), "The main Kerala Prasna text: Arudha, sphutas, Ashtamangala, omens."),
+        Source("PT", "Prasna Tantra", "Neelakantha (16th century)", "B.V. Raman", "Sanskrit / English",
+            SystemTag.CLASSICAL, archive("prasna tantra"), "Horary rules using Tajika yogas (Ithasala, Easarapha) for each kind of question."),
+        Source("SP", "Shatpanchasika", "Prithuyasas, son of Varahamihira", "", "Sanskrit / English",
+            SystemTag.CLASSICAL, archive("shatpanchasika"), "56 verses on horary: travel, victory, lost articles, illness."),
+        Source("DV", "Daivajna Vallabha", "attributed to Varahamihira", "", "Sanskrit",
+            SystemTag.CLASSICAL, archive("daivajna vallabha")),
+        Source("PJ", "Prasna Jnana", "Bhattotpala", "S.S. Sareen", "Sanskrit / English",
+            SystemTag.CLASSICAL, archive("prasna jnana bhattotpala")),
+        Source("BD", "Bhuvana Deepika", "Padmaprabha Suri", "", "Sanskrit / English",
+            SystemTag.CLASSICAL, archive("bhuvana deepika"), "36 question categories, including theft, travel and disease."),
+        Source("CH", "Chappanna (Prasna Shastra)", "traditional", "B. Suryanarain Rao", "Sanskrit / English",
+            SystemTag.CLASSICAL, archive("chappanna")),
+        Source("BJ", "Brihat Jataka", "Varahamihira (6th century)", "", "Sanskrit / English",
+            SystemTag.PARASHARI, archive("brihat jataka")),
+        Source("BPHS", "Brihat Parashara Hora Shastra", "attributed to Maharishi Parashara", "R. Santhanam / G.C. Sharma",
+            "Sanskrit / English", SystemTag.PARASHARI, archive("brihat parasara hora sastra")),
+        Source("PHD", "Phaladeepika", "Mantreswara", "", "Sanskrit / English",
+            SystemTag.PARASHARI, archive("phaladeepika")),
+        Source("SAR", "Saravali", "Kalyana Varma", "", "Sanskrit / English",
+            SystemTag.PARASHARI, archive("saravali")),
+        Source("UK", "Uttara Kalamrita", "Kalidasa", "", "Sanskrit / English",
+            SystemTag.PARASHARI, archive("uttara kalamrita")),
+        Source("TN", "Tajika Neelakanthi", "Neelakantha", "", "Sanskrit / English",
+            SystemTag.TAJIKA, archive("tajika neelakanthi"), "Tajika aspects, orbs (deeptamsa) and the 16 yogas."),
+        Source("MC", "Muhurta Chintamani", "Rama Daivajna", "", "Sanskrit / English",
+            SystemTag.PARASHARI, archive("muhurta chintamani")),
+        Source("SS", "Surya Siddhanta", "traditional", "Ebenezer Burgess (1860)", "Sanskrit / English",
+            SystemTag.ASTRONOMY, archive("surya siddhanta burgess"), "Combustion distances; the 1860 Burgess translation is public domain."),
+        Source("KP1", "KP Reader I-III (Fundamentals, Stellar Astrology, Predictive)", "K.S. Krishnamurti", "", "English",
+            SystemTag.KP, archive("krishnamurti padhdhati reader")),
+        Source("KP6", "KP Reader VI: Horary Astrology", "K.S. Krishnamurti", "", "English",
+            SystemTag.KP, archive("krishnamurti horary astrology"), "Horary numbers 1-249, cuspal sub-lord, ruling planets."),
+        Source("KHU", "Horary Astrology & Cuspal Interlinks", "S.P. Khullar", "", "English", SystemTag.KP, ""),
+        Source("JAM", "Jamakkol (Samakkol) Arudam", "Tamil tradition", "", "Tamil", SystemTag.TAMIL,
+            archive("jamakkol prasannam"), "Tamil Prasannam; calculations not yet built into the app."),
+        Source("ICRC", "Report of the Calendar Reform Committee (Lahiri ayanamsa)", "Govt. of India, 1955", "", "English",
+            SystemTag.ASTRONOMY, archive("calendar reform committee report 1955")),
+        Source("MEEUS", "Astronomical Algorithms (2nd ed.)", "Jean Meeus", "", "English", SystemTag.ASTRONOMY, ""),
+        Source("AE", "Astronomy Engine", "Don Cross (MIT licence)", "", "Software", SystemTag.ASTRONOMY,
+            "https://github.com/cosinekitty/astronomy", "VSOP87 planets, Chapront lunar theory, IAU 2000B nutation; tested against JPL Horizons."),
+        Source("JPL", "JPL Horizons ephemeris service", "NASA Jet Propulsion Laboratory", "", "Online", SystemTag.ASTRONOMY,
+            "https://ssd.jpl.nasa.gov/horizons/"),
+        Source("CAP", "Expressions for IAU 2000 precession quantities", "Capitaine, Wallace & Chapront (2003)", "", "English",
+            SystemTag.ASTRONOMY, ""),
+    )
+
+    private val byId = ALL.associateBy { it.id }
+    fun get(id: String): Source? = byId[id]
+
+    /** Large libraries Siva bookmarked, shown in the Library screen. */
+    val LIBRARIES = listOf(
+        "Internet Archive: Prasna astrology" to "https://archive.org/search?query=prasna+astrology",
+        "Vedic Pupil classical library" to "https://vedicpupil.in/library",
+        "Dekho Panchang Jyotish library" to "https://dekhopanchang.com/en/learn/library",
+        "Shyamasundara Dasa: recommended books" to "https://www.shyamasundaradasa.com/jyotish/study/books.html",
+        "Internet Archive: Tamil Prasannam" to "https://archive.org/search?query=prasannam",
+    )
+}
+
+fun cite(id: String, location: String = "", precision: Precision = if (location.isBlank()) Precision.BOOK else Precision.CHAPTER) =
+    Citation(id, location, precision)
