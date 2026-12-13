@@ -22,6 +22,8 @@ data class NatalInfo(
     val moonSign: Sign,
     val moonNakshatra: Int,
     val lagnaSign: Sign,
+    val waxing: Boolean = true,
+    val av: AshtakavargaChart? = null,
 ) {
     val starName get() = Nakshatras.NAMES[moonNakshatra]
 
@@ -29,7 +31,7 @@ data class NatalInfo(
         fun of(p: BirthProfile, calc: CalcSettings): NatalInfo {
             val c = ChartBuilder.build(p.birthMillis, p.place, calc)
             val m = c.p(Planet.MOON)
-            return NatalInfo(p.name, p.gender, m.sign, m.nakshatra, c.lagnaSign)
+            return NatalInfo(p.name, p.gender, m.sign, m.nakshatra, c.lagnaSign, c.panchanga.moonWaxing, Ashtakavarga.of(c))
         }
     }
 }
@@ -188,6 +190,23 @@ object ContextRules {
         out += Finding("natal-transits", "Transits from $who's Moon (${q.moonSign.english}): ${g.size} good, ${b.size} difficult",
             "Good: ${g.joinToString().ifEmpty { "none" }}. Difficult: ${b.joinToString().ifEmpty { "none" }}. (Vedha obstruction is not applied.)",
             weightT, K, listOf(pm2("PM2-22-0122", 22, "34-44", 186)))
+        // Transits through the natal Ashtakavarga (PM Part II, Ch. 32, st. 15-22 and 27-55).
+        q.av?.let { av ->
+            val lines = mutableListOf<String>()
+            var w = 0
+            val kl = c.signOfHouse(cat.karya.first()).lord
+            for (p in listOf(Planet.MOON, kl, Planet.JUPITER, Planet.SATURN).distinct()) {
+                val pi = c.p(p)
+                val b = av.bindus(p, pi.sign)
+                val k = Ashtakavarga.KAKSHYA[Ashtakavarga.kakshyaIndex(pi.longitude)]
+                val kOk = av.gave(p, pi.sign, k)
+                val tone = when { b >= 8 -> "brilliant"; b >= 5 -> "good"; b == 4 -> "mixed"; b >= 1 -> "troublesome"; else -> "only evil" }
+                lines += "${p.english} in ${pi.sign.english} has $b bindus in $who's own ${p.english} table ($tone); its kakshya lord ${Ashtakavarga.CONTRIBUTORS[k]} " + (if (kOk) "gave a bindu" else "gave none")
+                if (p == Planet.MOON || p == kl) w += when { b >= 5 && kOk -> 1; b <= 3 -> -1; else -> 0 }
+            }
+            out += Finding("av-transits", "Ashtakavarga transits for $who", lines.joinToString("; ") + ". A transit is good with 5 or more bindus and a bindu in the kakshya being crossed.",
+                w.coerceIn(-2, 2), K, listOf(pm2("PM2-32-0002", 32, "15-22", 388), pm2("PM2-32-0003", 32, "27-55", 394), cite("BPHS", "Ch. 66-67")))
+        }
         return out
     }
 
@@ -214,6 +233,24 @@ object ContextRules {
         Sign.LIBRA to setOf(Sign.VIRGO, Sign.CAPRICORN), Sign.SCORPIO to setOf(Sign.CANCER), Sign.SAGITTARIUS to setOf(Sign.PISCES),
         Sign.CAPRICORN to setOf(Sign.ARIES, Sign.AQUARIUS), Sign.AQUARIUS to setOf(Sign.CAPRICORN), Sign.PISCES to setOf(Sign.CAPRICORN),
     )
+
+    private fun gotra(s: Int): String {
+        // 28-star scheme with Abhijit between Uttarashadha and Shravana.
+        val idx28 = if (s <= 20) s else s + 1
+        return listOf("Marichi", "Vasishta", "Angiras", "Atri", "Pulastya", "Pulaha", "Kratu (Gutha)")[idx28 / 4]
+    }
+    private fun bird(s: Int, waxing: Boolean): Bird {
+        val g = when (s) { in 0..4 -> 0; in 5..10 -> 1; in 11..15 -> 2; in 16..20 -> 3; else -> 4 }
+        val shukla = listOf(Bird.VULTURE, Bird.OWL, Bird.CROW, Bird.COCK, Bird.PEACOCK)
+        val krishna = listOf(Bird.PEACOCK, Bird.COCK, Bird.CROW, Bird.OWL, Bird.VULTURE)
+        return (if (waxing) shukla else krishna)[g]
+    }
+    private fun varna(s: Sign): Pair<Int, String> = when (s) {
+        Sign.CANCER, Sign.SCORPIO, Sign.PISCES -> 4 to "Brahmin"
+        Sign.ARIES, Sign.LEO, Sign.SAGITTARIUS -> 3 to "Kshatriya"
+        Sign.TAURUS, Sign.VIRGO, Sign.CAPRICORN -> 2 to "Vaishya"
+        else -> 1 to "Shudra"
+    }
 
     /** The five Rajju groups (web references WRAJ / WPOR). */
     private val RAJJU = listOf(
@@ -329,6 +366,29 @@ object ContextRules {
                 listOf(pm2("PM2-21-0105", 21, "27-31", 161), web("WYON", "Star sex from the yoni table")))
         } else out += Finding("match-sex-needed", "Set each person's sex for the full match",
             "Rasi, Vasya, Dina, Mahendra, Stree Deergha and star-sex are counted from the girl to the boy, so they need the sex in each profile.", 0, K, listOf(pm2("PM2-21-0104", 21, "21-26", 160)))
+
+        // Ashtakavarga agreement (PM2-21-0111): each Moon sign in the other's Moon table.
+        if (a.av != null && b.av != null) {
+            val ab = b.av.bindus(Planet.MOON, a.moonSign); val ba = a.av.bindus(Planet.MOON, b.moonSign)
+            val ok = ab >= 4 && ba >= 4
+            add("match-av", "Ashtakavarga", if (ok) true else if (ab <= 3 && ba <= 3) false else null, "$ab and $ba bindus",
+                "${a.name}'s Moon sign has $ab bindus in ${b.name}'s Moon Ashtakavarga, and ${b.name}'s has $ba in ${a.name}'s. Many bindus each way are good.",
+                if (ok) 1 else if (ab <= 3 && ba <= 3) -1 else 0, listOf(pm2("PM2-21-0111", 21, "51-55", 171)))
+        }
+        // Gotra by star: same rishi group is to be avoided (PM2-21-0108; groups from WGOT).
+        val goa = gotra(sa); val gob = gotra(sb)
+        add("match-gotra", "Gotra (star)", goa != gob, "$goa and $gob", if (goa == gob) "Both stars belong to the $goa group: Prasna Marga calls the same gotra disastrous." else "Different rishi groups.",
+            if (goa == gob) -2 else 0, listOf(pm2("PM2-21-0108", 21, "35-37", 165), web("WGOT", "Star gotras")))
+        // Pakshi: same birth bird is auspicious.
+        val pa = bird(sa, a.waxing); val pb = bird(sb, b.waxing)
+        add("match-pakshi", "Pakshi", if (pa == pb) true else null, "${pa.english} and ${pb.english}", if (pa == pb) "The same birth bird: auspicious." else "Different birds: no special agreement.",
+            if (pa == pb) 1 else 0, listOf(pm2("PM2-21-0108", 21, "35-37", 165), web("WPAK", "Birth birds")))
+        if (girl != null && boy != null) {
+            val vg = varna(girl.moonSign); val vb = varna(boy.moonSign)
+            val ok = vb.first >= vg.first
+            add("match-varna", "Varna", ok, "girl ${vg.second}, boy ${vb.second}", if (ok) "The man's varna is equal or higher: acceptable." else "The woman's varna is higher: Prasna Marga says reject.",
+                if (ok) 1 else -1, listOf(pm2("PM2-21-0105", 21, "27-31", 161), web("WVAR", "Varna by Moon sign")))
+        }
 
         val agree = tally.count { it.second == true }; val judged = tally.count { it.second != null }
         val critical = listOfNotNull(if (vedha) "Vedha" else null, if (ra == rb) "Rajju" else null)

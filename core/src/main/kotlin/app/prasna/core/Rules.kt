@@ -223,6 +223,22 @@ object RuleEngine {
         // Prasna Marga Part II: question-specific rules.
         f += PmPart2.findings(c, cat, ::benefic)
 
+        // Sarvashtakavarga of the Prasna chart: strength of the house of the matter (PM Part II, Ch. 32, st. 57-68).
+        run {
+            val sav = Ashtakavarga.of(c).sav
+            fun hs(h: Int) = sav[c.signOfHouse(h).ordinal]
+            val min = listOf(25, 22, 29, 24, 25, 34, 19, 24, 29, 36, 54, 16)
+            val kv = hs(k)
+            val strong = kv > min[k - 1]
+            val gain = hs(11) > hs(12)
+            f += Finding("av-sav", "Sarvashtakavarga: house $k has $kv bindus", "Prasna Marga's benchmark for house $k is ${min[k - 1]}; " +
+                (if (strong) "above it, so the house of the matter is strong. " else "not above it, so the house of the matter is weak. ") +
+                "11th ${hs(11)} vs 12th ${hs(12)}: " + (if (gain) "gains exceed losses." else "losses weigh more than gains.") +
+                " Signs above 30 bindus are best, 25-30 middling, below 25 weak.",
+                (if (strong) 1 else -1) + (if (gain) 0 else -1), SystemTag.KERALA,
+                listOf(Citation("PM", "PM2-32-0005, Part II, Ch. 32, st. 57-68, p.402", Precision.VERSE), cite("BPHS", "Ch. 66-67")))
+        }
+
         // Birth profile, partner, omens and breath (when given).
         f += ContextRules.findings(c, cat, ctx)
 

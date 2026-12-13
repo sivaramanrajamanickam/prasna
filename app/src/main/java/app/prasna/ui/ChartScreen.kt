@@ -100,6 +100,22 @@ fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boo
         }
     }
 
+    SectionTitle("Ashtakavarga")
+    InfoCard {
+        val av = remember(c.utcMillis, c.lagna) { app.prasna.core.Ashtakavarga.of(c) }
+        val sav = av.sav
+        Table(
+            listOf("Sign", "Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "SAV"),
+            app.prasna.core.Sign.entries.map { s ->
+                listOf((if (s == c.lagnaSign) "• " else "") + s.english.take(5)) +
+                    app.prasna.core.Planet.SEVEN.map { av.bindus(it, s).toString() } + sav[s.ordinal].toString()
+            },
+            listOf(64.dp) + List(7) { 30.dp } + 40.dp,
+        )
+        Text("Bindus per sign (BPHS Ch. 66; Prasna Marga Part II, Ch. 32). Signs above 30 in SAV are strong, below 25 weak; a planet transiting 5 or more of its own bindus does well. • marks the Lagna.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    }
+
     SectionTitle("Panchanga of the moment")
     InfoCard {
         KeyValue("Day", "${pc.weekdayName} (lord ${pc.weekdayLord.english})")
