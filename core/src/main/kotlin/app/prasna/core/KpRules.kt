@@ -69,6 +69,7 @@ object KpRules {
         if (cat == Category.CHILDREN) {
             out += cuspTest(c, "kp-csl-11-children", 11, t.yes, t.no, "children through the spouse (11th = 5th from the 7th)", t.cites, main = false)
         }
+        out += Timing.kpTiming(c, t.yes, out.first().weight <= -2)
         categoryExtras(c, cat, out)
         out += prabhakerIndicators(c)
         moonConjunctions(c)?.let { out += it }

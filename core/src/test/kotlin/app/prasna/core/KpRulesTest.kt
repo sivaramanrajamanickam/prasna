@@ -20,6 +20,11 @@ class KpRulesTest {
                 kp.filter { it.id.startsWith("kpt-") || it.id == "kp-csl" }.forEach { f ->
                     assertTrue("${f.id} cites KPH/KPT page", f.citations.any { (it.sourceId == "KPH" || it.sourceId == "KPT") && it.location.contains("p.") })
                 }
+                ev.findings.filter { it.id.startsWith("pm2-") || it.id.startsWith("pm-") }.forEach { f ->
+                    assertTrue("${f.id} cites PM page", f.citations.any { it.sourceId == "PM" && it.location.contains("p.") })
+                }
+                if (cat == Category.MARRIAGE) assertTrue(ev.findings.any { it.id == "pm2-marriage-timing" })
+                if (cat == Category.LOST) assertTrue(ev.findings.any { it.id == "pm2-lost-recovery" })
                 if (cat == Category.HEALTH) assertTrue(ev.findings.any { it.id == "pm-prana-deha-mrityu" })
                 if (cat == Category.LITIGATION) assertTrue(kp.any { it.id == "kp-jail" })
                 if (cat == Category.LOAN) assertTrue(kp.any { it.id == "kp-loan-repay" })
@@ -34,5 +39,25 @@ class KpRulesTest {
         ev.findings.filter { it.system == SystemTag.KP || it.id.startsWith("pm-") }
             .forEach { println("[${it.weight}] ${it.title}: ${it.detail}  <- ${it.citations.joinToString { c2 -> c2.sourceId + " " + c2.location }}") }
         println(ev.kpVerdict)
+    }
+}
+
+class TimingTest {
+    @Test fun vimshottariSumsTo120Years() {
+        val spans = Vimshottari.dasas(0.0, 0L, 120 * Vimshottari.YEAR_MS, 9)
+        assertTrue(spans.first().dasa == Planet.KETU)
+        val total = (spans.last().endMillis - spans.first().startMillis) / Vimshottari.YEAR_MS
+        assertTrue(kotlin.math.abs(total - 120.0) < 1e-6)
+        val ant = Vimshottari.antaras(0.0, 0L, 0L, (7 * Vimshottari.YEAR_MS).toLong())
+        assertTrue(ant.size == 81) // Ketu dasa: 9 bhuktis x 9 antaras
+        assertTrue(ant.zipWithNext().all { (a, b) -> kotlin.math.abs(a.endMillis - b.startMillis) <= 1 })
+    }
+
+    @Test fun timingAndSutrasAppear() {
+        val kl = Place("Kuala Lumpur", 3.139, 101.6869, "Asia/Kuala_Lumpur")
+        val c = ChartBuilder.build(1765562400000L, kl, CalcSettings())
+        val ev = RuleEngine.evaluate(c, Category.JOB)
+        listOf("kp-timing", "pm-trisphuta-dasa").forEach { id -> assertTrue(id, ev.findings.any { it.id == id }) }
+        (ev.findings + RuleEngine.evaluate(c, Category.MARRIAGE).findings + RuleEngine.evaluate(c, Category.CHILDREN).findings + RuleEngine.evaluate(c, Category.LOST).findings).filter { it.id.startsWith("pm2") || it.id in setOf("kp-timing", "pm-trisphuta-dasa", "pm-sutras") }.forEach { println("${it.title}: ${it.detail}") }
     }
 }

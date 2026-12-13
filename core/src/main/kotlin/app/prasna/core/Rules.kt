@@ -215,6 +215,13 @@ object RuleEngine {
             else -> Unit
         }
 
+        // Prasna Marga Part II: question-specific rules.
+        f += PmPart2.findings(c, cat, ::benefic)
+
+        // Prasna Marga: Five Sutras and the one-year Trisphuta dasa.
+        f += sutras(c)
+        Timing.trisphutaDasa(c)?.let { f += it }
+
         // Hora lord (information).
         val hl = c.panchanga.horaLord
         f += Finding("hora", "Hora of ${hl.english}", "Question asked in the hora of ${hl.english} (${Knowledge.KARAKAS[hl] ?: ""}). " +
@@ -348,6 +355,59 @@ object RuleEngine {
             out += Finding("pm-prana-deha-mrityu", "Prana, Deha and Mrityu sphutas", text, w, K, listOf(cite("PM", "Part I, Ch. 6, st. 44-46, p.92")))
         }
         return out
+    }
+
+    private enum class Sutra(val label: String, val w: Int) { JEEVA("Jeeva", 1), ROGA("Roga", 0), MRITYU("Mrityu", -1) }
+
+    /** Modality pair rule shared by the Samanya and Amsaka sutras (PM Part I, Ch. 6, st. 5-9). */
+    private fun modalitySutra(a: Sign, b: Sign): Sutra {
+        val set = setOf(a.modality, b.modality)
+        return when {
+            a.modality == b.modality -> when (a.modality) { Modality.MOVABLE -> Sutra.JEEVA; Modality.DUAL -> Sutra.ROGA; Modality.FIXED -> Sutra.MRITYU }
+            set == setOf(Modality.FIXED, Modality.DUAL) -> Sutra.JEEVA
+            set == setOf(Modality.MOVABLE, Modality.FIXED) -> Sutra.ROGA
+            else -> Sutra.MRITYU // dual with movable
+        }
+    }
+
+    /** Solar signs Leo to Capricorn, lunar signs Aquarius to Cancer. */
+    private fun isSolar(s: Sign) = s.ordinal in Sign.LEO.ordinal..Sign.CAPRICORN.ordinal
+
+    /** Prasna Marga's Five Sutras (four computable without the querent's birth star). */
+    private fun sutras(c: PrasnaChart): List<Finding> {
+        val ar = c.arudha ?: return emptyList()
+        val lg = c.lagnaSign
+        val lgNav = vargaSign(c.lagna, Varga.D9)
+        val samanya = modalitySutra(ar, lg)
+        val amsaka = modalitySutra(ar, lgNav)
+        val la = ar.lord; val ll = lg.lord
+        val r1 = Knowledge.relation(la, ll); val r2 = Knowledge.relation(ll, la)
+        val adhipati = when {
+            la == ll || (r1 == Relation.FRIEND && r2 == Relation.FRIEND) -> Sutra.JEEVA
+            r1 == Relation.ENEMY || r2 == Relation.ENEMY -> Sutra.MRITYU
+            else -> Sutra.ROGA
+        }
+        val tenth = ar.plus(9)
+        val maha = when {
+            !isSolar(ar) && !isSolar(tenth) -> Sutra.JEEVA
+            isSolar(ar) && isSolar(tenth) -> Sutra.MRITYU
+            else -> Sutra.ROGA
+        }
+        val all = listOf(samanya, amsaka, adhipati, maha)
+        val w = all.sumOf { it.w }.coerceIn(-2, 2)
+        val meaning = mapOf(
+            Sutra.JEEVA to "long life, recovery, success, wealth",
+            Sutra.ROGA to "illness, money loss, worry",
+            Sutra.MRITYU to "fear, failure, a worsening illness or trouble to a relative",
+        )
+        val detail = "Samanya (Arudha ${ar.english} with Lagna ${lg.english}, by movable/fixed/dual): ${samanya.label} (past). " +
+            "Amsaka (Arudha with the Lagna navamsa ${lgNav.english}): ${amsaka.label} (future). " +
+            "Adhipati (lords ${la.english} and ${ll.english}): ${adhipati.label} (present). " +
+            "Maha (Arudha and the 10th from it, ${tenth.english}; solar signs Leo to Capricorn, lunar Aquarius to Cancer): ${maha.label} (future). " +
+            "The Nakshatra Sutra needs your birth star, so it is not counted. " +
+            all.distinct().joinToString(" ") { "${it.label} shows ${meaning[it]}." }
+        return listOf(Finding("pm-sutras", "Five Sutras: " + all.joinToString(", ") { it.label }, detail, w, SystemTag.KERALA,
+            listOf(cite("PM", "Part I, Ch. 6, st. 1-18, p.86-87"), cite("PM", "Part I, Ch. 6, st. 23-24, p.88"))))
     }
 
     private fun ordSuffix(n: Int) = when (n) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
