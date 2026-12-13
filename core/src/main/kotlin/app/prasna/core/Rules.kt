@@ -210,6 +210,7 @@ object RuleEngine {
                 if (m8.isNotEmpty()) f += Finding("health-8", "Malefic in the 8th", m8.joinToString { it.planet.english } + " in the 8th: the illness needs care.", -2, SystemTag.CLASSICAL, listOf(cite("PT"), cite("PM")))
                 val l8 = c.lordOfHouse(8)
                 if (c.p(l8).house == 1) f += Finding("health-8lord", "8th lord in the Lagna", "${l8.english} brings 8th-house matters to the querent.", -1, SystemTag.CLASSICAL, listOf(cite("PT")))
+                f += pmHealth(c, benefic = ::benefic)
             }
             else -> Unit
         }
@@ -299,13 +300,52 @@ object RuleEngine {
                 "As far as the Udaya lagna is from the Arudha, so far is the Chatra from the Vithi rasi of the Sun. " +
                     (if (inCh.isEmpty()) "No planet occupies the Chatra." else "In the Chatra: ${inCh.joinToString()}.") +
                     " Prasna Marga reads Udaya, Arudha and Chatra together; malefics in the Chatra spoil the matter.",
-                0, SystemTag.KERALA, listOf(cite("PM")))
+                0, SystemTag.KERALA, listOf(cite("PM", "Part I, Ch. 9, st. 34, p.120")))
         }
         // Pancha Pakshi (information only).
         t.panchaPakshi?.let { pp ->
             out += Finding("pp-now", "Pancha Pakshi: ${if (pp.isDay) "day" else "night"} yama ${pp.yama}, part ${pp.subPeriod}",
                 if (pp.birds.isEmpty()) pp.note else pp.birds.joinToString("; ") { "${it.bird.english} ${it.main.english.lowercase()} (sub: ${it.sub.english.lowercase()})" } +
                     ". Act when your own bird is ruling or eating.", 0, T, listOf(cite("PPK")))
+        }
+        return out
+    }
+
+    /** Prasna Marga's sphuta checks for questions on illness (Part I, Ch. 6). Information-weighted; never a death verdict. */
+    private fun pmHealth(c: PrasnaChart, benefic: (Planet) -> Boolean): List<Finding> {
+        val out = mutableListOf<Finding>()
+        val K = SystemTag.KERALA
+        fun sp(n: String) = c.specialPoints.firstOrNull { it.name == n }?.longitude
+        val tri = sp("Trisphuta") ?: return out
+        val triSign = Sign.of(tri)
+        val triNav = vargaSign(tri, Varga.D9)
+        when (triSign) {
+            Sign.CANCER, Sign.SCORPIO, Sign.PISCES -> out += Finding("pm-trisphuta-watery", "Trisphuta in ${triSign.english}",
+                "Trisphuta (Lagna + Moon + Gulika) at ${triSign.english} ${dms(tri)}. Prasna Marga says Trisphuta in Cancer, Scorpio or Pisces brings intense trouble (worst in Pisces, least in Cancer); the illness needs serious care.",
+                -2, K, listOf(cite("PM", "Part I, Ch. 6, st. 28-29, p.89")))
+            else -> Unit
+        }
+        if (triNav in listOf(Sign.ARIES, Sign.LEO, Sign.SAGITTARIUS)) out += Finding("pm-trisphuta-nav", "Trisphuta navamsa in ${triNav.english}",
+            "Trisphuta falls in the ${triNav.english} navamsa. Prasna Marga reads a Trisphuta in the Aries, Leo or Sagittarius navamsa as long life.",
+            2, K, listOf(cite("PM", "Part I, Ch. 6, st. 32-33, p.90")))
+        val inTri = c.planets.filter { it.planet in Planet.NINE && it.sign == triSign }
+        val mal = inTri.filter { !benefic(it.planet) }
+        if (mal.isNotEmpty() || Sign.of(c.gulika) == triSign) out += Finding("pm-trisphuta-malefic", "Malefics in the Trisphuta sign",
+            (mal.map { it.planet.english } + (if (Sign.of(c.gulika) == triSign) listOf("Gulika") else emptyList())).joinToString() +
+                " in ${triSign.english}, the Trisphuta sign: Prasna Marga reads this as evil for the patient.", -1, K, listOf(cite("PM", "Part I, Ch. 6, st. 34, p.90")))
+        else if (inTri.isNotEmpty()) out += Finding("pm-trisphuta-benefic", "Benefics in the Trisphuta sign",
+            inTri.joinToString { it.planet.english } + " in ${triSign.english}: benefics with Trisphuta give health and long life.", 1, K, listOf(cite("PM", "Part I, Ch. 6, st. 34, p.90")))
+        val pr = sp("Pranasphuta"); val de = sp("Dehasphuta"); val mr = sp("Mrityusphuta")
+        if (pr != null && de != null && mr != null) {
+            val ps = Sign.of(pr); val ds = Sign.of(de); val ms = Sign.of(mr)
+            val pdTogether = ps == ds || houseFrom(ps, ds) == 7
+            val (w, text) = when {
+                pdTogether && ms != ps && ms != ds -> 2 to "Prana (${ps.english}) and Deha (${ds.english}) are together or opposite, free of Mrityu (${ms.english}): long life."
+                ms == ds && ms != ps -> -1 to "Deha (${ds.english}) is joined by Mrityu: a long illness."
+                ms == ps -> -2 to "Prana (${ps.english}) is joined by Mrityu: fits or loss of consciousness are possible."
+                else -> 0 to "Prana ${ps.english}, Deha ${ds.english}, Mrityu ${ms.english}: no decisive combination."
+            }
+            out += Finding("pm-prana-deha-mrityu", "Prana, Deha and Mrityu sphutas", text, w, K, listOf(cite("PM", "Part I, Ch. 6, st. 44-46, p.92")))
         }
         return out
     }
@@ -329,30 +369,7 @@ object RuleEngine {
         return Finding(id, title, bits.joinToString("; ") + ". This shows $role.", w.coerceIn(-3, 3), SystemTag.CLASSICAL, listOf(cite("PT"), cite("BPHS", "Chapter 3"), cite("SS", "Chapter 9")))
     }
 
-    private fun kpFindings(c: PrasnaChart, cat: Category): List<Finding> {
-        val out = mutableListOf<Finding>()
-        val h = cat.karya.first()
-        val cusp = c.kpCusps[h - 1]
-        val csl = cusp.subLord
-        val sig = c.kpSignificators.byPlanet[csl].orEmpty()
-        val yes = sig.filter { it in cat.kpYes }
-        val no = sig.filter { it in cat.kpNo }
-        val w = when {
-            yes.isNotEmpty() && no.isEmpty() -> 3
-            yes.size > no.size -> 1
-            yes.isEmpty() && no.isNotEmpty() -> -3
-            no.size > yes.size -> -1
-            else -> 0
-        }
-        out += Finding("kp-csl", "KP: cusp $h sub-lord ${csl.english}",
-            "Cusp $h at ${cusp.sign.english} ${dms(cusp.longitude)} has star lord ${cusp.starLord.english} and sub-lord ${csl.english}. " +
-                "${csl.english} signifies houses ${sig.sorted().joinToString()} (through its star lord ${c.p(csl).starLord.english}). " +
-                "Needed: ${cat.kpYes.joinToString()}; negating: ${cat.kpNo.joinToString()}.",
-            w, SystemTag.KP, listOf(cite("KP6"), cite("KP1")))
-        val rp = c.rulingPlanets.all()
-        if (csl in rp || c.p(csl).starLord in rp) out += Finding("kp-rp", "KP: ruling planets agree", "${csl.english} or its star lord is among the ruling planets (${rp.joinToString { it.english }}), confirming the judgement.", if (w >= 0) 1 else -1, SystemTag.KP, listOf(cite("KP6")))
-        return out
-    }
+    private fun kpFindings(c: PrasnaChart, cat: Category): List<Finding> = KpRules.findings(c, cat)
 
     private fun label(score: Int) = when {
         score >= 6 -> "Strongly favourable"

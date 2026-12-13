@@ -246,9 +246,12 @@ object ChartBuilder {
         val pancha = norm360(chatu + rahu)
         val special = listOf(
             SpecialPoint("Gulika / Mandi", gulika, settings.gulika.label, cite("PHD")),
-            SpecialPoint("Trisphuta", tri, "Lagna + Moon + Gulika", cite("PM")),
-            SpecialPoint("Chatusphuta", chatu, "Trisphuta + Sun", cite("PM")),
-            SpecialPoint("Panchasphuta", pancha, "Chatusphuta + Rahu", cite("PM")),
+            SpecialPoint("Trisphuta", tri, "Lagna + Moon + Gulika", cite("PM", "Part I, Ch. 5, st. 17-18, p.78")),
+            SpecialPoint("Chatusphuta", chatu, "Trisphuta + Sun", cite("PM", "Part I, Ch. 5, st. 17-18, p.78")),
+            SpecialPoint("Panchasphuta", pancha, "Chatusphuta + Rahu", cite("PM", "Part I, Ch. 5, st. 17-18, p.78")),
+            SpecialPoint("Pranasphuta", norm360(lagna * 5 + gulika), "Lagna x 5 + Gulika", cite("PM", "Part I, Ch. 5, st. 19, p.79")),
+            SpecialPoint("Dehasphuta", norm360(moonSid * 8 + gulika), "Moon x 8 + Gulika", cite("PM", "Part I, Ch. 5, st. 19, p.79")),
+            SpecialPoint("Mrityusphuta", norm360(gulika * 7 + sunSid), "Gulika x 7 + Sun", cite("PM", "Part I, Ch. 5, st. 19, p.79")),
             SpecialPoint("Midheaven (MC)", mc, "Meridian degree", cite("MEEUS")),
         )
 
