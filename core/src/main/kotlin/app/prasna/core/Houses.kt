@@ -156,6 +156,41 @@ object Houses {
         ),
     )
 
+    /** Natural significator(s) of each house (Phaladeepika Ch. 11; BPHS Ch. 32). */
+    val BHAVA_KARAKA: List<List<Planet>> = listOf(
+        listOf(Planet.SUN), listOf(Planet.JUPITER), listOf(Planet.MARS), listOf(Planet.MOON, Planet.MERCURY),
+        listOf(Planet.JUPITER), listOf(Planet.SATURN, Planet.MARS), listOf(Planet.VENUS), listOf(Planet.SATURN),
+        listOf(Planet.JUPITER, Planet.SUN), listOf(Planet.SUN, Planet.MERCURY, Planet.JUPITER, Planet.SATURN),
+        listOf(Planet.JUPITER), listOf(Planet.SATURN),
+    )
+    private val PHD11 = cite("PHD", "Ch. 11 (bhava karakas)")
+
+    /** Where a planet stands and who touches it: house, dignity, conjunctions and parvai, weighed. */
+    data class PlanetState(val text: String, val weight: Int)
+
+    fun planetState(c: PrasnaChart, p: Planet): PlanetState {
+        val waxing = c.panchanga.moonWaxing
+        val mercAfflicted = c.planets.any { it.sign == c.p(Planet.MERCURY).sign && it.planet in listOf(Planet.SUN, Planet.MARS, Planet.SATURN, Planet.RAHU, Planet.KETU) }
+        fun ben(x: Planet) = Knowledge.isNaturalBenefic(x, waxing, mercAfflicted)
+        val pi = c.p(p)
+        val nine = c.planets.filter { it.planet in Planet.NINE && it.planet != p }
+        val with = nine.filter { it.sign == pi.sign }.map { it.planet }
+        val asp = nine.filter { pi.house in c.vedicAspects[it.planet].orEmpty() && it.sign != pi.sign }.map { it.planet }
+        var w = 0
+        if (pi.house in DUSTHANA) w--; if (pi.house in KENDRA || pi.house in TRIKONA || pi.house == 11) w++
+        if (pi.dignityScore >= 3) w++; if (pi.dignityScore <= -4) w--; if (pi.combust) w--
+        if (pi.navamsa == pi.sign) w++
+        val touch = with + asp
+        w += touch.sumOf { if (ben(it)) 1 else -1 }.coerceIn(-2, 2)
+        fun grp(l: List<Planet>) = listOfNotNull(
+            l.filter { ben(it) }.takeIf { it.isNotEmpty() }?.let { "benefic " + it.joinToString { x -> x.english } },
+            l.filter { !ben(it) }.takeIf { it.isNotEmpty() }?.let { "malefic " + it.joinToString { x -> x.english } }).joinToString(" and ").ifEmpty { "none" }
+        val txt = "${p.english} is in house ${pi.house} (${pi.sign.english}, ${pi.dignity.lowercase()}${if (pi.combust) ", combust" else ""}${if (pi.retrograde) ", retrograde" else ""}${if (pi.navamsa == pi.sign) ", vargottama" else ""}); " +
+            "with it: ${grp(with)}; parvai on it: ${grp(asp)}. " +
+            when { w >= 2 -> "Strong and well supported."; w <= -2 -> "Weak or afflicted."; else -> "Of middling strength." }
+        return PlanetState(txt, w.coerceIn(-2, 2))
+    }
+
     private val KENDRA = setOf(1, 4, 7, 10)
     private val TRIKONA = setOf(1, 5, 9)
     private val DUSTHANA = setOf(6, 8, 12)
@@ -226,7 +261,21 @@ object Houses {
                 lines += HouseLine("The lord ${lord.english} is aspected by " + listOfNotNull(b.takeIf { it.isNotEmpty() }?.let { "benefic ${it.joinToString()}" }, m.takeIf { it.isNotEmpty() }?.let { "malefic ${it.joinToString()}" }).joinToString(" and ") + ".",
                     (b.size - m.size).coerceIn(-1, 1), ASP)
             }
-            // Karaka.
+            // Natural karaka of the house: where it sits, how it is touched; karako bhava nashaya.
+            BHAVA_KARAKA[h - 1].forEach { k ->
+                val st = planetState(c, k)
+                val kh = c.p(k).house
+                val rel = houseFrom(sign, c.p(k).sign)
+                val extra = when {
+                    kh == h && k != Planet.SATURN -> " The karaka sits in its own house (karako bhava nashaya): it can spoil what it signifies here unless strong."
+                    kh == h -> " Saturn in the 8th as its own karaka gives long life."
+                    rel in setOf(6, 8, 12) -> " It is ${ord(rel)} from this house, which weakens the house."
+                    rel in setOf(1, 5, 9, 4, 7, 10) -> " It is in a kendra or trine from this house, which helps it."
+                    else -> ""
+                }
+                val w = st.weight.coerceIn(-1, 1) + if (kh == h && k != Planet.SATURN) -1 else if (rel in setOf(6, 8, 12)) -1 else 0
+                lines += HouseLine("Karaka ${k.english} (${Knowledge.KARAKAS[k]!!.substringBefore(",").lowercase()}): " + st.text + extra, w.coerceIn(-2, 1), PHD11)
+            }
             // Bindus.
             val bindus = sav[sign.ordinal]
             lines += HouseLine("Sarvashtakavarga: $bindus bindus (" + when { bindus > 30 -> "strong"; bindus >= 25 -> "middling"; else -> "weak" } + ").",
@@ -360,19 +409,20 @@ object Houses {
         val ak = seven.first()
         val karakamsa = ak.navamsa
         out += KeyPoint("Atmakaraka ${ak.planet.english} (${"%.1f".format(norm360(ak.longitude) % 30.0)}° in sign), in house ${ak.house}",
-            seven.mapIndexed { i, p -> "${CHARA_NAMES[i].substringBefore(" (")}: ${p.planet.english}" }.joinToString("; ") +
-                ". Karakamsa (Atmakaraka's navamsa): ${karakamsa.english}. The Atmakaraka " +
+            planetState(c, ak.planet).text + " Karakamsa (Atmakaraka's navamsa): ${karakamsa.english}. The Atmakaraka " +
                 if (ak.house in setOf(6, 8, 12) || ak.dignityScore <= -4) "is badly placed: the querent's own will is under strain." else "is well placed: the querent has inner strength for this.",
             if (ak.house in setOf(6, 8, 12) || ak.dignityScore <= -4) -1 else 1, KARAKA)
-        karakaFor(cat)?.let { k ->
-            val kp = seven[k]
-            val good = kp.house !in setOf(6, 8, 12) && kp.dignityScore > -4 && !kp.combust
-            out += KeyPoint("${CHARA_NAMES[k].substringBefore(" (")} for this question: ${kp.planet.english} in house ${kp.house}",
-                "${CHARA_NAMES[k]}. " + if (good) "Well placed, which supports the matter." else "In a dusthana, debilitated or combust, which weakens the matter." +
-                    if (houseFrom(ak.sign, kp.sign) in setOf(1, 5, 7, 9)) " It is linked to the Atmakaraka (together, opposite or trine)." else "",
-                if (good) 1 else -1, KARAKA)
+        val focus = karakaFor(cat)
+        seven.forEachIndexed { i, kp ->
+            if (i == 0) return@forEachIndexed
+            val st = planetState(c, kp.planet)
+            val fromAk = houseFrom(ak.sign, kp.sign)
+            val note = if (fromAk in setOf(1, 5, 7, 9)) " Linked to the Atmakaraka (${ord(fromAk)} from it), so it works with the querent." else if (fromAk in setOf(6, 8, 12)) " ${ord(fromAk)} from the Atmakaraka: friction with the querent's aims." else ""
+            out += KeyPoint((if (i == focus) "★ " else "") + "${CHARA_NAMES[i].substringBefore(" (")}: ${kp.planet.english}",
+                "Signifies ${CHARA_NAMES[i].substringAfter("(").removeSuffix(")")}. " + st.text + " It sits in house ${kp.house}, which colours ${Knowledge.HOUSE_MEANINGS[kp.house - 1].substringBefore(",").lowercase()} with these matters." + note +
+                    if (i == focus) " This karaka is the key one for your question." else "",
+                if (i == focus) st.weight else 0, KARAKA)
         }
-
         // Marakas.
         val m2 = c.signOfHouse(2).lord; val m7 = c.signOfHouse(7).lord
         val inMaraka = nine.filter { it.house == 2 || it.house == 7 }.map { it.planet.english }

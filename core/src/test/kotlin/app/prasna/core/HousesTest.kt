@@ -18,7 +18,7 @@ class HousesTest {
                 h.lines.forEach { assertTrue(it.citation.sourceId.isNotEmpty()) }
             }
             // Every one of the nine planets appears as an occupant exactly once.
-            assertEquals(9, hs.sumOf { h -> h.lines.count { it.text.contains(" here") } })
+            assertEquals(9, hs.sumOf { h -> h.lines.count { Regex("^[A-Z][a-z]+ here").containsMatchIn(it.text) } })
             for (cat in Category.entries) {
                 val k = Houses.keyPoints(c, cat)
                 assertTrue(k.any { it.title.startsWith("Lagna ") })
@@ -29,3 +29,4 @@ class HousesTest {
         }
     }
 }
+
