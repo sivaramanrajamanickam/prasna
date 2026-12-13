@@ -91,6 +91,11 @@ data class Reading(
     val aiAnswer: String? = null,
     val aiSources: List<WebSource> = emptyList(),
     val aiModel: String? = null,
+    /** Birth profile names, omens and breath used for this reading. */
+    val querentName: String? = null,
+    val partnerName: String? = null,
+    val omens: List<String> = emptyList(),
+    val breath: Breath? = null,
 )
 
 data class Evaluation(val findings: List<Finding>, val verdict: Verdict, val kpVerdict: Verdict, val tamilVerdict: Verdict)
@@ -105,7 +110,7 @@ object RuleEngine {
     private val KENDRA = setOf(1, 4, 7, 10)
     private val DUSTHANA = setOf(6, 8, 12)
 
-    fun evaluate(c: PrasnaChart, cat: Category): Evaluation {
+    fun evaluate(c: PrasnaChart, cat: Category, ctx: QueryContext = QueryContext()): Evaluation {
         val f = mutableListOf<Finding>()
         val k = cat.karya.first()
         val kSign = c.signOfHouse(k)
@@ -217,6 +222,9 @@ object RuleEngine {
 
         // Prasna Marga Part II: question-specific rules.
         f += PmPart2.findings(c, cat, ::benefic)
+
+        // Birth profile, partner, omens and breath (when given).
+        f += ContextRules.findings(c, cat, ctx)
 
         // Prasna Marga: Five Sutras and the one-year Trisphuta dasa.
         f += sutras(c)
@@ -404,7 +412,7 @@ object RuleEngine {
             "Amsaka (Arudha with the Lagna navamsa ${lgNav.english}): ${amsaka.label} (future). " +
             "Adhipati (lords ${la.english} and ${ll.english}): ${adhipati.label} (present). " +
             "Maha (Arudha and the 10th from it, ${tenth.english}; solar signs Leo to Capricorn, lunar Aquarius to Cancer): ${maha.label} (future). " +
-            "The Nakshatra Sutra needs your birth star, so it is not counted. " +
+            "The Nakshatra Sutra needs the querent's birth star: pick a birth profile to add it. " +
             all.distinct().joinToString(" ") { "${it.label} shows ${meaning[it]}." }
         return listOf(Finding("pm-sutras", "Five Sutras: " + all.joinToString(", ") { it.label }, detail, w, SystemTag.KERALA,
             listOf(cite("PM", "Part I, Ch. 6, st. 1-18, p.86-87"), cite("PM", "Part I, Ch. 6, st. 23-24, p.88"))))

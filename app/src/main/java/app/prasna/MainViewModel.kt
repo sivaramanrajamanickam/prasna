@@ -16,7 +16,11 @@ import androidx.lifecycle.viewModelScope
 import app.prasna.ai.AiException
 import app.prasna.ai.LibraryRule
 import app.prasna.ai.PrasnaAi
+import app.prasna.core.BirthProfile
+import app.prasna.core.Breath
 import app.prasna.core.CalcSettings
+import app.prasna.core.NatalInfo
+import app.prasna.core.QueryContext
 import app.prasna.core.Category
 import app.prasna.core.ChartBuilder
 import app.prasna.core.JplHorizons
@@ -89,6 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var library by mutableStateOf(store.library()); private set
     var pending by mutableStateOf(store.pending()); private set
     var books by mutableStateOf(store.books()); private set
+    var profiles by mutableStateOf(store.profiles().sortedBy { it.name.lowercase() }); private set
 
     var asking by mutableStateOf(false); private set
     var aiWorking by mutableStateOf<String?>(null); private set
@@ -191,7 +196,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Cast the Prasna chart for [atMillis] (now by default), judge it with the rulebook, then ask
      * Claude if a key is set. [category] null = work it out from the text.
      */
-    fun ask(question: String, category: Category?, arudha: Sign?, kpNumber: Int?, atMillis: Long?, jamakkolNumber: Int? = null, onReady: (String) -> Unit) {
+    // ---- Birth profiles -------------------------------------------------------------------
+
+    fun saveProfile(p: BirthProfile) {
+        profiles = (profiles.filter { it.id != p.id } + p).sortedBy { it.name.lowercase() }
+        store.saveProfiles(profiles)
+    }
+    fun deleteProfile(id: String) { profiles = profiles.filter { it.id != id }; store.saveProfiles(profiles) }
+    fun profile(id: String?) = profiles.firstOrNull { it.id == id }
+    fun natal(p: BirthProfile): NatalInfo? = runCatching { NatalInfo.of(p, calc) }.getOrNull()
+    fun readingsFor(name: String) = readings.filter { it.querentName == name || it.partnerName == name }
+
+    fun ask(
+        question: String, category: Category?, arudha: Sign?, kpNumber: Int?, atMillis: Long?, jamakkolNumber: Int? = null,
+        querentId: String? = null, partnerId: String? = null, omens: List<String> = emptyList(), breath: Breath? = null,
+        onReady: (String) -> Unit,
+    ) {
         if (asking) return
         asking = true
         viewModelScope.launch {
@@ -204,8 +224,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 aiWorking = null
                 val reading = withContext(Dispatchers.Default) {
                     val chart = ChartBuilder.build(atMillis ?: System.currentTimeMillis(), place, calc, arudha, kpNumber, jamakkolNumber)
-                    val ev = RuleEngine.evaluate(chart, cat)
-                    Reading(UUID.randomUUID().toString(), System.currentTimeMillis(), question.ifBlank { cat.label }, cat, chart, ev.findings, ev.verdict, ev.kpVerdict, ev.tamilVerdict)
+                    val qp = profile(querentId); val pp = profile(partnerId)
+                    val ctx = QueryContext(qp?.let { natal(it) }, pp?.let { natal(it) }, omens, breath)
+                    val ev = RuleEngine.evaluate(chart, cat, ctx)
+                    Reading(UUID.randomUUID().toString(), System.currentTimeMillis(), question.ifBlank { cat.label }, cat, chart, ev.findings, ev.verdict, ev.kpVerdict, ev.tamilVerdict,
+                        querentName = qp?.name, partnerName = pp?.name, omens = omens, breath = breath)
                 }
                 saveReading(reading)
                 asking = false

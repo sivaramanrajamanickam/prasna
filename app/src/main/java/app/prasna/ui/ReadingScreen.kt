@@ -62,6 +62,8 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(r.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            if (r.querentName != null) Text("For ${r.querentName}" + (r.partnerName?.let { " with $it" } ?: "") + (if (r.omens.isNotEmpty() || r.breath != null) " · omens noted" else ""),
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
             Text("${r.category.label} · ${fmtTime(r.chart, r.chart.utcMillis, "d MMM yyyy, h:mm a")} · ${r.chart.place.name}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Lagna ${r.chart.lagnaSign.english} · Moon ${r.chart.panchanga.nakshatraName} · Hora ${r.chart.panchanga.horaLord.english}" + (r.chart.arudha?.let { " · Arudha ${it.english}" } ?: ""), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 

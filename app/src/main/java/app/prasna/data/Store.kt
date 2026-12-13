@@ -2,6 +2,7 @@ package app.prasna.data
 
 import android.content.Context
 import app.prasna.ai.LibraryRule
+import app.prasna.core.BirthProfile
 import app.prasna.core.Reading
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -47,4 +48,8 @@ class Store(context: Context) {
     private val booksFile = File(dir, "books.json")
     fun books(): List<Book> = runCatching { appJson.decodeFromString<List<Book>>(booksFile.readText()) }.getOrDefault(emptyList())
     fun saveBooks(b: List<Book>) = booksFile.writeText(appJson.encodeToString(b))
+
+    private val profilesFile = File(dir, "profiles.json")
+    fun profiles(): List<BirthProfile> = runCatching { appJson.decodeFromString<List<BirthProfile>>(profilesFile.readText()) }.getOrDefault(emptyList())
+    fun saveProfiles(p: List<BirthProfile>) = profilesFile.writeText(appJson.encodeToString(p))
 }

@@ -169,6 +169,8 @@ class MainActivity : ComponentActivity() {
                                         is Screen.Verify -> VerifyScreen(vm, nav, screen.readingId)
                                         Screen.Crashes -> CrashesScreen(nav)
                                         Screen.Invocation -> InvocationScreen(invocation, nav)
+                                        Screen.Profiles -> app.prasna.ui.ProfilesScreen(vm, nav)
+                                        is Screen.ProfileEdit -> app.prasna.ui.ProfileEditScreen(vm, nav, screen.id)
                                     }
                                 }
                             }

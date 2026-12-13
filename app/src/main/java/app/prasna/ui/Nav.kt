@@ -11,6 +11,8 @@ sealed interface Screen {
     data class Verify(val readingId: String?) : Screen
     data object Crashes : Screen
     data object Invocation : Screen
+    data object Profiles : Screen
+    data class ProfileEdit(val id: String?) : Screen
 }
 
 enum class Tab(val label: String) { ASK("Ask"), CHART("Chart"), LIBRARY("Library"), HISTORY("History") }

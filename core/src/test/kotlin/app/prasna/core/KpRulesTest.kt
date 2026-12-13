@@ -61,3 +61,20 @@ class TimingTest {
         (ev.findings + RuleEngine.evaluate(c, Category.MARRIAGE).findings + RuleEngine.evaluate(c, Category.CHILDREN).findings + RuleEngine.evaluate(c, Category.LOST).findings).filter { it.id.startsWith("pm2") || it.id in setOf("kp-timing", "pm-trisphuta-dasa", "pm-sutras") }.forEach { println("${it.title}: ${it.detail}") }
     }
 }
+
+class ContextRulesTest {
+    @Test fun profilesOmensAndMatching() {
+        val kl = Place("Kuala Lumpur", 3.139, 101.6869, "Asia/Kuala_Lumpur")
+        val a = NatalInfo.of(BirthProfile("1", "Siva", 315000000000L, kl, "M"), CalcSettings())
+        val b = NatalInfo.of(BirthProfile("2", "Partner", 400000000000L, kl, "F"), CalcSettings())
+        val c = ChartBuilder.build(1765562400000L, kl, CalcSettings())
+        val ctx = QueryContext(a, b, listOf("m-touch-good", "place-good"), Breath.LEFT)
+        val ev = RuleEngine.evaluate(c, Category.MARRIAGE, ctx)
+        listOf("natal-moment", "pm-sutra-nakshatra", "natal-transits", "match-gana", "match-rasi", "match-dina", "omen-m-touch-good", "breath").forEach { id ->
+            assertTrue(id, ev.findings.any { it.id == id })
+        }
+        ev.findings.filter { it.id.startsWith("match") || it.id.startsWith("natal") || it.id.startsWith("omen") || it.id == "breath" || it.id == "pm-sutra-nakshatra" }
+            .forEach { println("[${it.weight}] ${it.title}: ${it.detail}") }
+        assertTrue(Omens.ALL.map { it.id }.toSet().size == Omens.ALL.size)
+    }
+}

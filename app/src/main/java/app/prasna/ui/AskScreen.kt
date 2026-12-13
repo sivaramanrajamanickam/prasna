@@ -55,7 +55,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.prasna.MainViewModel
+import app.prasna.core.Breath
 import app.prasna.core.Category
+import app.prasna.core.Omens
+import androidx.compose.material3.Checkbox
 import app.prasna.core.Sign
 import app.prasna.core.Varga
 import app.prasna.core.dms
@@ -76,6 +79,11 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
     var kpNumber by rememberSaveable { mutableStateOf("") }
     var jkNumber by rememberSaveable { mutableStateOf("") }
     var customTime by rememberSaveable { mutableStateOf<Long?>(null) }
+    var querentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var partnerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var omensOpen by rememberSaveable { mutableStateOf(false) }
+    var omens by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var breath by rememberSaveable { mutableStateOf<Breath?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val zone = runCatching { ZoneId.of(vm.place.timeZoneId) }.getOrDefault(ZoneId.systemDefault())
@@ -124,6 +132,51 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
             Category.entries.forEach { cat -> FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.label) }) }
         }
 
+        // Who is asking (saved birth profiles).
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+            Text("Who is asking", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { nav.push(Screen.Profiles) }) { Text(if (vm.profiles.isEmpty()) "Add birth profile" else "Manage profiles") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = querentId == null, onClick = { querentId = null }, label = { Text("No birth chart") })
+            vm.profiles.forEach { p -> FilterChip(selected = querentId == p.id, onClick = { querentId = p.id; if (partnerId == p.id) partnerId = null }, label = { Text(p.name) }) }
+        }
+        val cat = category ?: Category.guess(question)
+        if ((cat == Category.MARRIAGE || cat == Category.LOVE) && vm.profiles.size > 1 && querentId != null) {
+            Text("Partner (for matching)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = partnerId == null, onClick = { partnerId = null }, label = { Text("None") })
+                vm.profiles.filter { it.id != querentId }.forEach { p -> FilterChip(selected = partnerId == p.id, onClick = { partnerId = p.id }, label = { Text(p.name) }) }
+            }
+        }
+
+        // Omens and breath (optional, Prasna Marga).
+        TextButton(onClick = { omensOpen = !omensOpen }, modifier = Modifier.padding(top = 4.dp)) {
+            Text("Omens and breath" + if (omens.isNotEmpty() || breath != null) " (${omens.size + (if (breath != null) 1 else 0)} noted)" else " (optional)")
+            Icon(if (omensOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+        }
+        AnimatedVisibility(omensOpen) {
+            Column {
+                Text("Astrologer's breath at the moment of the question", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = breath == null, onClick = { breath = null }, label = { Text("Not noted") })
+                    Breath.entries.forEach { b -> FilterChip(selected = breath == b, onClick = { breath = b }, label = { Text(b.label) }) }
+                }
+                Omens.forCategory(cat).groupBy { it.group }.forEach { (group, list) ->
+                    Text(group, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    list.forEach { o ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
+                            omens = if (o.id in omens) omens - o.id else omens + o.id
+                        }) {
+                            Checkbox(checked = o.id in omens, onCheckedChange = { omens = if (it) omens + o.id else omens - o.id })
+                            Text(o.label, fontSize = 13.sp)
+                        }
+                    }
+                }
+                Text("Only tick what actually happened. Each tick adds its Prasna Marga rule to the reading.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         TextButton(onClick = { advanced = !advanced }, modifier = Modifier.padding(top = 4.dp)) {
             Text("Arudha, KP / Jamakkol number and time")
             Icon(if (advanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
@@ -166,7 +219,9 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
-                vm.ask(question.trim(), category, arudha, kpNumber.toIntOrNull()?.takeIf { it in 1..249 }, customTime, jkNumber.toIntOrNull()?.takeIf { it in 1..108 }) { id -> nav.push(Screen.ReadingDetail(id)) }
+                val validOmens = Omens.forCategory(category ?: Category.guess(question)).map { it.id }.toSet()
+                vm.ask(question.trim(), category, arudha, kpNumber.toIntOrNull()?.takeIf { it in 1..249 }, customTime, jkNumber.toIntOrNull()?.takeIf { it in 1..108 },
+                    querentId, partnerId, omens.filter { it in validOmens }, breath) { id -> nav.push(Screen.ReadingDetail(id)) }
             },
             enabled = !vm.asking, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp),
         ) {

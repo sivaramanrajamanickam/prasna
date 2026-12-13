@@ -97,6 +97,13 @@ fun SettingsScreen(vm: MainViewModel, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         BackBar("Settings", nav.back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            SectionTitle("People")
+            InfoCard {
+                Text("Birth profiles: ${vm.profiles.size} saved", fontWeight = FontWeight.SemiBold)
+                Text("Name, birth date, time and place for each person, used for birth-star rules, transits and matching.", fontSize = 12.sp)
+                OutlinedButton(onClick = { nav.push(Screen.Profiles) }, modifier = Modifier.padding(top = 6.dp)) { Text("Manage birth profiles") }
+            }
+
             SectionTitle("Place")
             InfoCard {
                 Text(vm.place.name, fontWeight = FontWeight.SemiBold)
