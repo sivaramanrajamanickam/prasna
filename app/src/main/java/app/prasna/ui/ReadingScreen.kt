@@ -50,6 +50,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
     var cite by remember { mutableStateOf<Citation?>(null) }
     var tagInfo by remember { mutableStateOf<String?>(null) }
     var showChart by remember { mutableStateOf(false) }
+    var showHouses by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (r == null) { BackBar("Reading", nav.back); Text("This reading was deleted.", Modifier.padding(16.dp)); return }
 
@@ -98,6 +99,10 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
                 }
             }
 
+            KeyPointsSection(r.chart, r.category) { cite = it }
+            OutlinedButton(onClick = { showHouses = !showHouses }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (showHouses) "Hide house by house" else "Show house by house") }
+            if (showHouses) HouseByHouseSection(r.chart, r.category.karya) { cite = it }
+
             SectionTitle("Why: every rule applied, with its source")
             SystemTag.entries.forEach { sys ->
                 val fs = r.findings.filter { it.system == sys }
@@ -108,7 +113,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
             }
 
             OutlinedButton(onClick = { showChart = !showChart }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(if (showChart) "Hide the chart" else "Show the full chart") }
-            if (showChart) ChartDetails(r.chart, vm.chartStyle, vm.showTamil, vm.showDegrees, { cite = it }) { nav.push(Screen.Verify(r.id)) }
+            if (showChart) ChartDetails(r.chart, vm.chartStyle, vm.showTamil, vm.showDegrees, { cite = it }, houseByHouse = false) { nav.push(Screen.Verify(r.id)) }
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -120,7 +125,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
         when (kind) {
             "W" -> { key.toIntOrNull()?.let { n -> r.aiSources.getOrNull(n - 1)?.let { openUrl(context, it.url) } }; tagInfo = null }
             "F" -> {
-                val f = r.findings.firstOrNull { it.id == key }
+                val f = r.findings.firstOrNull { it.id == key } ?: app.prasna.core.Houses.asFindings(r.chart, r.category).firstOrNull { it.id == key }
                 AlertDialog(onDismissRequest = { tagInfo = null }, confirmButton = { TextButton(onClick = { tagInfo = null }) { Text("Close") } },
                     title = { Text(f?.title ?: "Rule $key") },
                     text = { Column { Text(f?.detail ?: "Not found."); f?.let { CitationChips(it.citations) { c -> tagInfo = null; cite = c } } } })

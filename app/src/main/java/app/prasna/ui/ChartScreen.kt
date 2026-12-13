@@ -61,7 +61,7 @@ fun chartItems(c: PrasnaChart, v: Varga, degrees: Boolean, includeOuter: Boolean
 
 /** Everything about a chart: varga charts, planets, houses, panchanga, KP, aspects, yogas, method notes. */
 @Composable
-fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boolean, onCite: (Citation) -> Unit, onVerify: (() -> Unit)?) {
+fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boolean, onCite: (Citation) -> Unit, houseByHouse: Boolean = true, onVerify: (() -> Unit)?) {
     var varga by remember { mutableStateOf(Varga.D1) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Varga.entries.forEach { v -> FilterChip(selected = v == varga, onClick = { varga = v }, label = { Text(if (v == Varga.D1) "Rasi" else if (v == Varga.D9) "Navamsa" else v.code) }) }
@@ -97,6 +97,15 @@ fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boo
             KeyValue("House ${h.house}", "${if (tamil) h.sign.tamil else h.sign.english} · lord ${pName(h.lord, tamil)} in ${h.lordHouse}" +
                 (if (h.occupants.isNotEmpty()) " · has ${h.occupants.joinToString { pName(it, tamil) }}" else "") +
                 (if (h.aspectedBy.isNotEmpty()) " · aspect ${h.aspectedBy.joinToString { it.short }}" else ""))
+        }
+    }
+
+    if (houseByHouse) {
+        var showHouses by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { showHouses = !showHouses }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (showHouses) "Hide key points and house by house" else "Key points and house by house") }
+        if (showHouses) {
+            KeyPointsSection(c, app.prasna.core.Category.GENERAL, onCite)
+            HouseByHouseSection(c, emptyList(), onCite)
         }
     }
 

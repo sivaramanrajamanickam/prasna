@@ -254,7 +254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val lib = library.filter { it.category == r.category.name || it.category == "GENERAL" } +
                     library.filter { it.category != r.category.name && it.category != "GENERAL" }.take(20)
                 val ans = withContext(Dispatchers.IO) {
-                    PrasnaAi(key, aiModel).answer(r.question, r.category, r.chart, r.findings, lib, allowWeb)
+                    PrasnaAi(key, aiModel).answer(r.question, r.category, r.chart, r.findings + app.prasna.core.Houses.asFindings(r.chart, r.category), lib, allowWeb)
                 }
                 val updated = r.copy(aiAnswer = ans.markdown, aiSources = ans.sources, aiModel = ans.model)
                 saveReading(updated)
