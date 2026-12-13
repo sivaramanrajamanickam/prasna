@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -148,8 +149,21 @@ class InvocationPlayer(private val context: Context) {
     var repeats by mutableIntStateOf(9)
     var volume by mutableStateOf(0.8f)
     private val sp = context.getSharedPreferences("prasna", Context.MODE_PRIVATE)
-    /** "hi" = Hindi voice reading the Sanskrit (Devanagari); "ta" = Tamil voice reading the Tamil script. */
+    /** "sa" = Sanskrit voice, "hi" = Hindi voice (both read the Devanagari), "ta" = Tamil voice reading the Tamil script. */
     var voice by mutableStateOf(sp.getString("invVoice", "hi") ?: "hi"); private set
+
+    /** Text-to-speech engine package (e.g. a Sanskrit TTS app); null = the phone's default engine. */
+    var engine by mutableStateOf(sp.getString("invEngine", null)); private set
+    var engines by mutableStateOf<List<Pair<String, String>>>(emptyList()); private set
+
+    fun chooseEngine(pkg: String?) {
+        if (pkg == engine) return
+        engine = pkg
+        sp.edit().putString("invEngine", pkg).apply()
+        val wasPlaying = playing
+        pause(); tts?.shutdown(); tts = null; ttsReady = false
+        ensureTts { if (wasPlaying) start() }
+    }
 
     fun chooseVoice(v: String) {
         if (v == voice) return
@@ -159,11 +173,21 @@ class InvocationPlayer(private val context: Context) {
     }
 
     private fun applyLanguage(t: TextToSpeech) {
-        val r = t.setLanguage(if (voice == "ta") Locale("ta", "IN") else Locale("hi", "IN"))
+        val name = when (voice) { "ta" -> "Tamil"; "sa" -> "Sanskrit"; else -> "Hindi" }
+        var r = t.setLanguage(when (voice) { "ta" -> Locale("ta", "IN"); "sa" -> Locale("sa", "IN"); else -> Locale("hi", "IN") })
+        if (voice == "sa" && (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)) {
+            // Some Sanskrit engines register as "san" or without a country.
+            r = t.setLanguage(Locale("san"))
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) r = t.setLanguage(Locale("sa"))
+        }
         status = if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
-            (if (voice == "ta") "Tamil" else "Hindi") + " voice not installed: install it in Settings › Text-to-speech (Google). Using the default voice."
+            "$name voice not found in " + (engines.firstOrNull { it.first == (engine ?: t.defaultEngine) }?.second ?: "this engine") +
+                ". Pick the engine that has it below, or install it in Settings › Text-to-speech. Using the engine's default voice."
         else null
     }
+
+    /** Lists installed speech engines without starting playback. */
+    fun loadEngines() { if (engines.isEmpty()) ensureTts { } }
 
     private fun spokenText(m: Mantra): String =
         if (voice == "ta") (if (m.om) m.tamil.removePrefix("ஓம்").trim() else m.tamil) else m.devanagari
@@ -180,10 +204,11 @@ class InvocationPlayer(private val context: Context) {
     private fun ensureTts(onReady: () -> Unit) {
         if (tts != null && ttsReady) { onReady(); return }
         status = "Preparing voice…"
-        tts = TextToSpeech(context.applicationContext) { code ->
+        tts = TextToSpeech(context.applicationContext, { code ->
             if (code == TextToSpeech.SUCCESS) {
                 val t = tts!!
                 status = null
+                engines = runCatching { t.engines.map { it.name to it.label } }.getOrDefault(engines)
                 applyLanguage(t)
                 t.setSpeechRate(0.62f)
                 t.setPitch(0.78f)
@@ -195,7 +220,8 @@ class InvocationPlayer(private val context: Context) {
                 ttsReady = true
                 onReady()
             } else status = "Text-to-speech is not available on this phone."
-        }
+        }, engine)
+        engines = runCatching { tts!!.engines.map { it.name to it.label } }.getOrDefault(emptyList())
     }
 
     fun start() {
@@ -273,6 +299,7 @@ class InvocationPlayer(private val context: Context) {
     fun release() { pause(); tts?.shutdown(); tts = null; ttsReady = false }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun InvocationScreen(player: InvocationPlayer, nav: Nav) {
     val m = INVOCATIONS[player.mantraIndex]
@@ -298,9 +325,20 @@ fun InvocationScreen(player: InvocationPlayer, nav: Nav) {
                 OutlinedButton(onClick = { player.restart() }) { Text("Restart") }
             }
             Text("Voice", fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                androidx.compose.material3.FilterChip(selected = player.voice == "hi", onClick = { player.chooseVoice("hi") }, label = { Text("Sanskrit (Hindi voice)") })
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.FilterChip(selected = player.voice == "sa", onClick = { player.chooseVoice("sa") }, label = { Text("Sanskrit voice") })
+                androidx.compose.material3.FilterChip(selected = player.voice == "hi", onClick = { player.chooseVoice("hi") }, label = { Text("Hindi voice (Sanskrit text)") })
                 androidx.compose.material3.FilterChip(selected = player.voice == "ta", onClick = { player.chooseVoice("ta") }, label = { Text("Tamil voice") })
+            }
+            LaunchedEffect(Unit) { player.loadEngines() }
+            if (player.engines.size > 1) {
+                Text("Speech engine", fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.material3.FilterChip(selected = player.engine == null, onClick = { player.chooseEngine(null) }, label = { Text("Phone default") })
+                    player.engines.forEach { (pkg, label) ->
+                        androidx.compose.material3.FilterChip(selected = player.engine == pkg, onClick = { player.chooseEngine(pkg) }, label = { Text(label) })
+                    }
+                }
             }
             Text("Volume", fontSize = 12.sp)
             Slider(player.volume, { player.volume = it }, valueRange = 0.1f..1f)
@@ -311,7 +349,7 @@ fun InvocationScreen(player: InvocationPlayer, nav: Nav) {
                 }
             }
             Text(
-                "The Om is generated by the app as a long A-U-M. The rest is spoken by your phone's voice: Hindi reads the Sanskrit (phones have no Sanskrit voice), Tamil reads the Tamil script. Install the voice in Settings › Text-to-speech › Google for the best sound. Before a session: wash hands and feet, apply vibhuti, light a lamp facing East or North.",
+                "The Om is generated by the app as a long A-U-M. The rest is spoken by your phone's voice: a Sanskrit or Hindi voice reads the Devanagari, a Tamil voice reads the Tamil script. If your Sanskrit voice is a separate app, pick it under Speech engine. Install the voice in Settings › Text-to-speech › Google for the best sound. Before a session: wash hands and feet, apply vibhuti, light a lamp facing East or North.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp),
             )
             Spacer(Modifier.height(24.dp))

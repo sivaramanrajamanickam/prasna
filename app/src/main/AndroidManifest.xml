@@ -10,6 +10,12 @@
     <!-- Keep the screen awake while a book is being read. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PrasnaApp"
         android:allowBackup="true"
