@@ -197,7 +197,35 @@ object ContextRules {
     private val VEDHA = listOf(0 to 17, 1 to 16, 2 to 15, 3 to 14, 5 to 21, 6 to 20, 7 to 19, 8 to 18, 9 to 26, 10 to 25, 11 to 24, 12 to 23, 4 to 13, 4 to 22, 13 to 22)
     private fun element(s: Int) = when (s) { in 0..4 -> "earth"; in 5..10 -> "water"; in 11..15 -> "fire"; in 16..21 -> "air"; else -> "ether" }
 
-    /** Marriage agreement from the two birth stars (PM Part II, Ch. 21). */
+    private fun web(id: String, what: String) = Citation(id, what, Precision.CHAPTER)
+
+    /** Yoni animal and sex for each star from Ashwini (web table WYON; Prasna Marga's own list differs in places). */
+    private val YONI = listOf(
+        "Horse" to "M", "Elephant" to "M", "Sheep" to "F", "Serpent" to "M", "Serpent" to "F", "Dog" to "F", "Cat" to "F", "Sheep" to "M", "Cat" to "M",
+        "Rat" to "M", "Rat" to "F", "Cow" to "M", "Buffalo" to "F", "Tiger" to "F", "Buffalo" to "M", "Tiger" to "M", "Hare" to "F", "Hare" to "M",
+        "Dog" to "M", "Monkey" to "M", "Mongoose" to "M", "Monkey" to "F", "Lion" to "F", "Horse" to "F", "Lion" to "M", "Cow" to "F", "Elephant" to "F",
+    )
+    private val YONI_ENEMY = listOf(setOf("Horse", "Buffalo"), setOf("Elephant", "Lion"), setOf("Sheep", "Monkey"), setOf("Serpent", "Mongoose"), setOf("Dog", "Hare"), setOf("Cat", "Rat"), setOf("Cow", "Tiger"))
+
+    /** Prasna Marga's Vasya table (girl's sign vasya to the man's). */
+    private val VASYA = mapOf(
+        Sign.ARIES to setOf(Sign.LEO, Sign.SCORPIO), Sign.TAURUS to setOf(Sign.CANCER, Sign.LIBRA), Sign.GEMINI to setOf(Sign.VIRGO),
+        Sign.CANCER to setOf(Sign.SCORPIO, Sign.SAGITTARIUS), Sign.LEO to setOf(Sign.LIBRA), Sign.VIRGO to setOf(Sign.GEMINI, Sign.PISCES),
+        Sign.LIBRA to setOf(Sign.VIRGO, Sign.CAPRICORN), Sign.SCORPIO to setOf(Sign.CANCER), Sign.SAGITTARIUS to setOf(Sign.PISCES),
+        Sign.CAPRICORN to setOf(Sign.ARIES, Sign.AQUARIUS), Sign.AQUARIUS to setOf(Sign.CAPRICORN), Sign.PISCES to setOf(Sign.CAPRICORN),
+    )
+
+    /** The five Rajju groups (web references WRAJ / WPOR). */
+    private val RAJJU = listOf(
+        Triple("Siro (head)", setOf(4, 13, 22), "danger to the husband"),
+        Triple("Kantha (neck)", setOf(3, 5, 12, 14, 21, 23), "danger to the wife"),
+        Triple("Nabhi (navel)", setOf(2, 6, 11, 15, 20, 24), "loss of children"),
+        Triple("Kati / Ooru (waist)", setOf(1, 7, 10, 16, 19, 25), "loss of property"),
+        Triple("Pada (feet)", setOf(0, 8, 9, 17, 18, 26), "wandering, living abroad"),
+    )
+    private fun rajju(s: Int) = RAJJU.first { s in it.second }
+
+    /** Marriage agreement from the two birth stars and Moon signs (PM Part II, Ch. 21, plus web tables where the text is unclear). */
     private fun matching(a: NatalInfo, b: NatalInfo): List<Finding> {
         val out = mutableListOf<Finding>()
         val (girl, boy) = when {
@@ -206,35 +234,59 @@ object ContextRules {
             else -> null to null
         }
         val sa = a.moonNakshatra; val sb = b.moonNakshatra
-        // Vedha overrides everything.
-        if (VEDHA.any { (x, y) -> (x == sa && y == sb) || (x == sb && y == sa) }) out += Finding("match-vedha", "Vedha between the stars",
-            "${a.starName} and ${b.starName} are a vedha pair: Prasna Marga says avoid the match; vedha overrides other agreements.", -3, K, listOf(pm2("PM2-21-0109", 21, "43-46", 168)))
-        if (sa == sb) out += Finding("match-same-star", "Same birth star", "Both are born in ${a.starName}: the text says avoid (with stated exceptions).", -1, K, listOf(pm2("PM2-21-0102", 21, "4-16", 153)))
+        val tally = mutableListOf<Pair<String, Boolean?>>() // porutham name to agrees (null = not judged)
+        fun add(id: String, name: String, agree: Boolean?, title: String, detail: String, w: Int, cites: List<Citation>) {
+            tally += name to agree
+            out += Finding(id, "$name: " + when (agree) { true -> "agrees"; false -> "does not agree"; null -> "not judged" } + " ($title)", detail, w, K, cites)
+        }
+        // Vedha (overrides everything).
+        val vedha = VEDHA.any { (x, y) -> (x == sa && y == sb) || (x == sb && y == sa) }
+        add("match-vedha", "Vedha", !vedha, "${a.starName} and ${b.starName}",
+            if (vedha) "A vedha pair: Prasna Marga says avoid the match; vedha overrides other agreements." else "Not a vedha pair.",
+            if (vedha) -3 else 1, listOf(pm2("PM2-21-0109", 21, "43-46", 168), web("WPOR", "Vedhai pairs")))
+        // Rajju.
+        val ra = rajju(sa); val rb = rajju(sb)
+        add("match-rajju", "Rajju", ra != rb, "${ra.first} and ${rb.first}",
+            if (ra == rb) "Both stars are in ${ra.first} rajju: do not marry; the danger is ${ra.third}." else "The stars are in different rajjus, which is required.",
+            if (ra == rb) -3 else 1, listOf(pm2("PM2-21-0110", 21, "47-50", 169), web("WRAJ", "Rajju groups"), web("WPOR", "Rajju")))
         // Gana.
         val ga = gana(sa); val gb = gana(sb)
-        val ganaW: Int; val ganaT: String
-        if (ga == gb) { ganaW = 1; ganaT = "same gana: best" }
-        else if (setOf(ga, gb) == setOf("Deva", "Rakshasa")) { ganaW = -2; ganaT = "Deva with Rakshasa: quarrels" }
-        else if (girl != null && boy != null) {
-            val gg = gana(girl.moonNakshatra); val bg = gana(boy.moonNakshatra)
-            val r = when (bg to gg) {
+        val (ganaW, ganaT) = when {
+            ga == gb -> 1 to "same gana: best"
+            setOf(ga, gb) == setOf("Deva", "Rakshasa") -> -2 to "Deva with Rakshasa: quarrels"
+            girl != null && boy != null -> when (gana(boy.moonNakshatra) to gana(girl.moonNakshatra)) {
                 "Deva" to "Manushya" -> 0 to "boy Deva, girl Manushya: fair"
                 "Rakshasa" to "Manushya" -> 0 to "boy Rakshasa, girl Manushya: ordinary"
                 "Manushya" to "Deva" -> -1 to "boy Manushya, girl Deva: bad"
                 "Manushya" to "Rakshasa" -> -2 to "boy Manushya, girl Rakshasa: reject unless other factors agree"
                 else -> 0 to "mixed"
             }
-            ganaW = r.first; ganaT = r.second
-        } else { ganaW = 0; ganaT = "different ganas (set each person's sex in the profile to judge the direction)" }
-        out += Finding("match-gana", "Gana: ${a.name} $ga, ${b.name} $gb", ganaT.replaceFirstChar { it.uppercase() } + ".", ganaW, K, listOf(pm2("PM2-21-0106", 21, "32-34", 163)))
-        // Bhuta.
+            else -> 0 to "different ganas (set each person's sex to judge the direction)"
+        }
+        add("match-gana", "Gana", if (ganaW > 0) true else if (ganaW < 0) false else null, "${a.name} $ga, ${b.name} $gb", ganaT.replaceFirstChar { it.uppercase() } + ".", ganaW, listOf(pm2("PM2-21-0106", 21, "32-34", 163)))
+        // Yoni.
+        val ya = YONI[sa]; val yb = YONI[sb]
+        val yEnemy = YONI_ENEMY.any { it == setOf(ya.first, yb.first) }
+        add("match-yoni", "Yoni", !yEnemy, "${ya.first} and ${yb.first}",
+            when { ya.first == yb.first -> "The same animal: harmony."; yEnemy -> "Enemy animals: quarrels and separation."; else -> "Not enemies: acceptable." },
+            when { ya.first == yb.first -> 1; yEnemy -> -2; else -> 0 }, listOf(pm2("PM2-21-0107", 21, "38-42", 166), web("WYON", "Yoni table")))
+        // Element (Bhuta).
         val ea = element(sa); val eb = element(sb)
         val bw = when { ea == eb -> 1; setOf(ea, eb) == setOf("air", "fire") -> 1; setOf(ea, eb) == setOf("fire", "water") -> -1; else -> 0 }
-        out += Finding("match-bhuta", "Element of the stars: $ea and $eb", when (bw) { 1 -> "A good combination."; -1 -> "Fire with water: not good."; else -> "Neutral." }, bw, K, listOf(pm2("PM2-21-0110", 21, "47-50", 169)))
+        add("match-bhuta", "Bhuta", if (bw > 0) true else if (bw < 0) false else null, "$ea and $eb", when (bw) { 1 -> "A good combination."; -1 -> "Fire with water: not good."; else -> "Neutral." }, bw, listOf(pm2("PM2-21-0110", 21, "47-50", 169)))
+        // Rasi adhipathi (Moon-sign lords).
+        val la = a.moonSign.lord; val lb = b.moonSign.lord
+        val rel = if (la == lb) Relation.FRIEND else if (Knowledge.relation(la, lb) == Relation.ENEMY || Knowledge.relation(lb, la) == Relation.ENEMY) Relation.ENEMY
+            else if (Knowledge.relation(la, lb) == Relation.FRIEND && Knowledge.relation(lb, la) == Relation.FRIEND) Relation.FRIEND else Relation.NEUTRAL
+        add("match-lords", "Rasi lords", when (rel) { Relation.FRIEND -> true; Relation.ENEMY -> false; else -> null }, "${la.english} and ${lb.english}",
+            when (rel) { Relation.FRIEND -> "The Moon-sign lords are the same or friends: acceptable."; Relation.ENEMY -> "The Moon-sign lords are enemies."; else -> "The lords are neutral." },
+            when (rel) { Relation.FRIEND -> 1; Relation.ENEMY -> -1; else -> 0 }, listOf(pm2("PM2-21-0103", 21, "17-20", 157)))
+        if (sa == sb) out += Finding("match-same-star", "Same birth star", "Both are born in ${a.starName}: the text says avoid (with stated exceptions).", -1, K, listOf(pm2("PM2-21-0102", 21, "4-16", 153)))
+
         if (girl != null && boy != null) {
             // Rasi agreement: boy's Moon sign from the girl's.
             val h = houseFrom(girl.moonSign, boy.moonSign)
-            val lordsOk = girl.moonSign.lord == boy.moonSign.lord || Knowledge.relation(girl.moonSign.lord, boy.moonSign.lord) == Relation.FRIEND
+            val lordsOk = rel == Relation.FRIEND
             val (rw, rt) = when (h) {
                 1 -> 1 to "same Moon sign (different stars is good)"
                 7 -> 2 to "7th: very good"
@@ -244,21 +296,46 @@ object ContextRules {
                 5 -> -1 to "5th: loss of children"
                 6, 8 -> (if (lordsOk) 0 else -2) to "${h}${ord(h)}: disease or separation" + if (lordsOk) ", but acceptable as the sign lords are the same or friends" else ""
                 12 -> -1 to "12th: poverty"
-                else -> 0 to "${h}${ord(h)}: neutral"
+                else -> 1 to "${h}${ord(h)}: no fault"
             }
-            out += Finding("match-rasi", "Rasi: ${boy.name}'s Moon ${boy.moonSign.english} is ${h}${ord(h)} from ${girl.name}'s ${girl.moonSign.english}", rt.replaceFirstChar { it.uppercase() } + ".", rw, K, listOf(pm2("PM2-21-0102", 21, "4-16", 153)))
-            // Dina: boy's star counted from the girl's.
+            add("match-rasi", "Rasi", rw > 0 || (rw == 0 && lordsOk), "${boy.name}'s Moon ${h}${ord(h)} from ${girl.name}'s", rt.replaceFirstChar { it.uppercase() } + ".", rw, listOf(pm2("PM2-21-0102", 21, "4-16", 153)))
+            // Vasya: girl's sign vasya to the man's.
+            val vas = girl.moonSign in VASYA[boy.moonSign].orEmpty() || boy.moonSign in VASYA[girl.moonSign].orEmpty()
+            add("match-vasya", "Vasya", vas, "${girl.moonSign.english} and ${boy.moonSign.english}",
+                if (vas) "One Moon sign is vasya (attracted) to the other: a loving union." else "Neither sign is vasya to the other.", if (vas) 1 else 0,
+                listOf(pm2("PM2-21-0103", 21, "17-20", 157)))
+            // Dina, Mahendra, Stree Deergha: boy's star counted from the girl's.
             val n = count(girl.moonNakshatra, boy.moonNakshatra)
-            val notes = mutableListOf<String>()
-            var dw = 0
-            if (n in listOf(3, 5)) { dw -= 1; notes += "the ${n}${ord(n)} star: avoid" }
-            if (n == 7) notes += "the 7th star: listed both to avoid and as Upendra (children)"
-            if (n in listOf(4, 10)) { dw += 1; notes += if (n == 4) "4th: Mahendra (wealth)" else "10th: good" }
-            if (n > 15) { dw += 1; notes += "more than 15 stars: Streedeergha (long life for the husband)" }
-            out += Finding("match-dina", "Dina: ${boy.starName} is star $n from ${girl.starName}", (notes.ifEmpty { listOf("no special agreement") }).joinToString("; ").replaceFirstChar { it.uppercase() } + ".", dw, K, listOf(pm2("PM2-21-0104", 21, "21-26", 160)))
-        }
-        out += Finding("match-note", "Matching: what is not checked", "Vasya, Yoni, Rajju, Varna, Gotra and Ashtakavarga agreement are not computed; Prasna Marga asks for at least Vasya, Mahendra, Yoni, Janma Rasi and its lord.",
-            0, K, listOf(pm2("PM2-21-0113", 21, "69", 176)))
+            val tr = (n - 1) % 9 + 1
+            val dinaOk = tr !in listOf(3, 5, 7)
+            add("match-dina", "Dina", dinaOk, "star $n from the girl's",
+                if (dinaOk) "${boy.starName} is star $n from ${girl.starName} (tara $tr): agrees." else "${boy.starName} is the ${tr}${ord(tr)} tara from ${girl.starName}: Prasna Marga says avoid the 3rd, 5th and 7th.",
+                if (dinaOk) 1 else -1, listOf(pm2("PM2-21-0104", 21, "21-26", 160)))
+            val mah = n in listOf(4, 7, 10, 13, 16, 19, 22, 25)
+            add("match-mahendra", "Mahendra", mah, "count $n", if (mah) "Count $n is Mahendra: wealth and children." else "Count $n is not a Mahendra count (4, 7, 10 ... 25).",
+                if (mah) 1 else 0, listOf(pm2("PM2-21-0104", 21, "21-26", 160), web("WPOR", "Mahendram counts")))
+            val sd = n > 15
+            add("match-streedeergha", "Stree Deergha", sd, "count $n", if (sd) "More than 15 stars from the girl to the boy: very good, long life for the husband." else "Within 15 stars: no Stree Deergha.",
+                if (sd) 1 else 0, listOf(pm2("PM2-21-0104", 21, "21-26", 160)))
+            // Star sex (PM2-21-0105).
+            val gs = YONI[girl.moonNakshatra].second; val bs = YONI[boy.moonNakshatra].second
+            val (sw, st) = when {
+                gs == "F" && bs == "M" -> 1 to "girl's star female, boy's male: happy"
+                gs == "F" && bs == "F" -> -1 to "both stars female: loss of wealth"
+                gs == "M" && bs == "M" -> -2 to "both stars male: reject"
+                else -> 0 to "girl's star male, boy's female: not stated in the text"
+            }
+            add("match-star-sex", "Star sex", if (sw > 0) true else if (sw < 0) false else null, "girl $gs, boy $bs", st.replaceFirstChar { it.uppercase() } + ".", sw,
+                listOf(pm2("PM2-21-0105", 21, "27-31", 161), web("WYON", "Star sex from the yoni table")))
+        } else out += Finding("match-sex-needed", "Set each person's sex for the full match",
+            "Rasi, Vasya, Dina, Mahendra, Stree Deergha and star-sex are counted from the girl to the boy, so they need the sex in each profile.", 0, K, listOf(pm2("PM2-21-0104", 21, "21-26", 160)))
+
+        val agree = tally.count { it.second == true }; val judged = tally.count { it.second != null }
+        val critical = listOfNotNull(if (vedha) "Vedha" else null, if (ra == rb) "Rajju" else null)
+        out += Finding("match-summary", "Matching: $agree of $judged agree" + if (critical.isNotEmpty()) " (${critical.joinToString(" and ")} fails)" else "",
+            tally.joinToString("; ") { "${it.first} " + when (it.second) { true -> "✓"; false -> "✗"; null -> "–" } } +
+                ". Prasna Marga asks at least for Vasya, Mahendra, Yoni, Janma Rasi and its lord; Rajju and Vedha failing override the count. Sincere mutual love outweighs other disagreements.",
+            0, K, listOf(pm2("PM2-21-0113", 21, "69", 176), pm2("PM2-21-0111", 21, "51-55", 171)))
         return out
     }
 

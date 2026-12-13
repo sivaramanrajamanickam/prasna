@@ -70,7 +70,7 @@ class ContextRulesTest {
         val c = ChartBuilder.build(1765562400000L, kl, CalcSettings())
         val ctx = QueryContext(a, b, listOf("m-touch-good", "place-good"), Breath.LEFT)
         val ev = RuleEngine.evaluate(c, Category.MARRIAGE, ctx)
-        listOf("natal-moment", "pm-sutra-nakshatra", "natal-transits", "match-gana", "match-rasi", "match-dina", "omen-m-touch-good", "breath").forEach { id ->
+        listOf("natal-moment", "pm-sutra-nakshatra", "natal-transits", "match-gana", "match-rasi", "match-dina", "match-rajju", "match-yoni", "match-vasya", "match-summary", "omen-m-touch-good", "breath").forEach { id ->
             assertTrue(id, ev.findings.any { it.id == id })
         }
         ev.findings.filter { it.id.startsWith("match") || it.id.startsWith("natal") || it.id.startsWith("omen") || it.id == "breath" || it.id == "pm-sutra-nakshatra" }
