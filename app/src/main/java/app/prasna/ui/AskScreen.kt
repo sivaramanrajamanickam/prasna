@@ -131,6 +131,8 @@ fun AskScreen(vm: MainViewModel, nav: Nav) {
             FilterChip(selected = category == null, onClick = { category = null }, label = { Text(if (vm.hasApiKey) "Auto (Claude decides)" else "Auto from my words") })
             Category.entries.forEach { cat -> FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.label) }) }
         }
+        if (category == Category.HIDDEN) Text("Leave the question empty. The app reads the Lagna, its lord, the planets on it, the Moon, the Arudha, the KP and Jamakkol numbers and, if you pick who is asking, their age and running dasa, then ranks what is most likely on their mind.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
 
         // Who is asking (saved birth profiles).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {

@@ -30,3 +30,21 @@ class HousesTest {
     }
 }
 
+
+class HiddenQuestionTest {
+    @Test fun ranksTopics() {
+        val kl = Place("Kuala Lumpur", 3.139, 101.6869, "Asia/Kuala_Lumpur")
+        for (t in listOf(1765562400000L, 1781000000000L, 1800000000000L)) {
+            val c = ChartBuilder.build(t, kl, CalcSettings())
+            val r = HiddenQuestion.analyse(c)
+            assertTrue(r.ranked.isNotEmpty())
+            assertTrue(r.findings.first().id == "hq-summary")
+            r.findings.forEach { assertTrue(it.citations.isNotEmpty()) }
+            val ev = RuleEngine.evaluate(c, Category.HIDDEN)
+            assertTrue(ev.findings.any { it.id == "hq-kind" })
+            val me = NatalInfo.of(BirthProfile("p1", "Siva", 450000000000L, kl, "M", ""), CalcSettings())
+            val r2 = HiddenQuestion.analyse(c, QueryContext(querent = me))
+            assertTrue(r2.findings.any { it.id == "hq-dasa" })
+        }
+    }
+}

@@ -24,6 +24,11 @@ data class NatalInfo(
     val lagnaSign: Sign,
     val waxing: Boolean = true,
     val av: AshtakavargaChart? = null,
+    val birthMillis: Long = 0L,
+    /** Sidereal Moon longitude at birth (for Vimshottari dasa); NaN when unknown. */
+    val moonLon: Double = Double.NaN,
+    /** House (from the birth Lagna) of each planet at birth. */
+    val houses: Map<Planet, Int> = emptyMap(),
 ) {
     val starName get() = Nakshatras.NAMES[moonNakshatra]
 
@@ -31,7 +36,8 @@ data class NatalInfo(
         fun of(p: BirthProfile, calc: CalcSettings): NatalInfo {
             val c = ChartBuilder.build(p.birthMillis, p.place, calc)
             val m = c.p(Planet.MOON)
-            return NatalInfo(p.name, p.gender, m.sign, m.nakshatra, c.lagnaSign, c.panchanga.moonWaxing, Ashtakavarga.of(c))
+            return NatalInfo(p.name, p.gender, m.sign, m.nakshatra, c.lagnaSign, c.panchanga.moonWaxing, Ashtakavarga.of(c),
+                p.birthMillis, m.longitude, c.planets.filter { it.planet in Planet.NINE }.associate { it.planet to it.house })
         }
     }
 }

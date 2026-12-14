@@ -46,6 +46,8 @@ enum class Category(
         listOf("court", "case", "lawsuit", "dispute", "police", "mahkamah", "வழக்கு")),
     LOST("Lost or stolen item", listOf(2, 4, 7), listOf(2, 6, 11), listOf(5, 8, 12),
         listOf("lost", "stolen", "theft", "missing", "find", "hilang", "curi", "காணாமல்", "திருட்")),
+    HIDDEN("Hidden question (what is on my mind?)", listOf(1), listOf(1, 11), emptyList(),
+        listOf("hidden", "mooka", "unspoken", "guess my", "on my mind", "மனதில்", "மூக")),
     ;
 
     val kpNo: List<Int>
@@ -241,6 +243,7 @@ object RuleEngine {
 
         // Birth profile, partner, omens and breath (when given).
         f += ContextRules.findings(c, cat, ctx)
+        if (cat == Category.HIDDEN) f += HiddenQuestion.findings(c, ctx)
 
         // Prasna Marga: Five Sutras and the one-year Trisphuta dasa.
         f += sutras(c)

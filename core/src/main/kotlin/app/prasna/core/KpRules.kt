@@ -26,7 +26,7 @@ object KpRules {
     )
 
     private fun testFor(cat: Category): Test = when (cat) {
-        Category.GENERAL -> Test(11, listOf(1, 11), listOf(5, 8, 12), "fulfilment of the wish",
+        Category.GENERAL, Category.HIDDEN -> Test(11, listOf(1, 11), listOf(5, 8, 12), "fulfilment of the wish",
             listOf(kpt("KPT-10-0003", "Ch. 10, p.76-77"), cite("KP6")))
         Category.MARRIAGE -> Test(7, listOf(2, 7, 11), listOf(1, 6, 10), "marriage",
             listOf(kph("KPH-7-0001", "When is the marriage?, PDF p.136-138")))
