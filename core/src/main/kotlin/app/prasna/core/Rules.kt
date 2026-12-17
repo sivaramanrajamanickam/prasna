@@ -243,7 +243,8 @@ object RuleEngine {
 
         // Birth profile, partner, omens and breath (when given).
         f += ContextRules.findings(c, cat, ctx)
-        if (cat == Category.HIDDEN) f += HiddenQuestion.findings(c, ctx)
+        // The hidden (unspoken) question is read for every query; weight 0, so it never moves the verdict.
+        f += HiddenQuestion.findings(c, ctx)
 
         // Prasna Marga: Five Sutras and the one-year Trisphuta dasa.
         f += sutras(c)

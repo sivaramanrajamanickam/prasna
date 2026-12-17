@@ -1,6 +1,8 @@
 package app.prasna.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -71,5 +73,67 @@ private fun HouseCard(h: HouseReading, star: Boolean, onCite: (Citation) -> Unit
                 }
             }
         }
+    }
+}
+
+/** Full analysis of one area of life (e.g. Mother): every planet, parvai, lord, karaka and bindu acting on it. */
+@Composable
+fun AreaCard(sr: app.prasna.core.SigReading, onCite: (Citation) -> Unit) {
+    InfoCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${sr.sig.name} (${sr.sig.house}${when (sr.sig.house) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }} house)", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Pill("${sr.label} ${if (sr.score > 0) "+" else ""}${sr.score}", weightColor(sr.score))
+        }
+        sr.lines.forEach { l ->
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+                Text(if (l.weight > 0) "▲ " else if (l.weight < 0) "▼ " else "• ", color = weightColor(l.weight), fontSize = 14.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(l.text, fontSize = 14.sp)
+                    CitationChips(listOf(l.citation), onCite)
+                }
+            }
+        }
+    }
+}
+
+/** The areas of life that answer this question, analysed in full. */
+@Composable
+fun QuestionAreasSection(c: PrasnaChart, cat: Category, onCite: (Citation) -> Unit) {
+    val rs = remember(c.utcMillis, c.lagna, cat) { app.prasna.core.Significations.forCategory(cat).mapNotNull { app.prasna.core.Significations.byId(it) }.map { app.prasna.core.Significations.analyse(c, it) } }
+    SectionTitle("Effects on your question's areas of life")
+    rs.forEach { AreaCard(it, onCite) }
+}
+
+/** Houses tab: every house with its areas of life and a good/bad mark; tap an area to analyse it in full. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun HouseAreasTab(c: PrasnaChart, highlight: List<Int>, onCite: (Citation) -> Unit) {
+    val summary = remember(c.utcMillis, c.lagna) { app.prasna.core.Significations.summary(c) }
+    var open by remember { mutableStateOf<app.prasna.core.SigReading?>(null) }
+    SectionTitle("Areas of life, house by house")
+    Text("Each house rules several areas of life. Green is helped, red is harmed by the planets in or aspecting the house, its lord, its karaka and its bindus. Tap an area for the full analysis.",
+        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    (1..12).forEach { h ->
+        val sign = c.signOfHouse(h)
+        InfoCard {
+            Text((if (h in highlight) "★ " else "") + "House $h · ${sign.english} · lord ${sign.lord.english}", fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                summary[h].orEmpty().forEach { sr ->
+                    Pill("${sr.sig.name} · ${sr.label}", weightColor(sr.score), Modifier.clickable { open = sr })
+                }
+            }
+            summary[h].orEmpty().forEach { sr ->
+                Text("${sr.sig.name}: ${sr.headline}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp).clickable { open = sr })
+            }
+        }
+    }
+    open?.let { sr ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { open = null },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { open = null }) { Text("Close") } },
+            title = { Text(sr.sig.name) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) { AreaCard(sr) { c2 -> open = null; onCite(c2) } }
+            })
     }
 }

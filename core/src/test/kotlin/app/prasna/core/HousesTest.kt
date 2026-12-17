@@ -48,3 +48,20 @@ class HiddenQuestionTest {
         }
     }
 }
+
+class SignificationsTest {
+    @Test fun everyAreaAnalysed() {
+        val kl = Place("Kuala Lumpur", 3.139, 101.6869, "Asia/Kuala_Lumpur")
+        val c = ChartBuilder.build(1765562400000L, kl, CalcSettings())
+        val m = Significations.summary(c)
+        assertEquals(12, m.size)
+        (1..12).forEach { assertTrue("house $it has areas", m[it]!!.isNotEmpty()) }
+        Significations.ALL.forEach { s ->
+            listOf(s.fire, s.saturn, s.nodes, s.good).forEach { assertTrue("${s.id} sign", it.startsWith("+") || it.startsWith("-")) }
+        }
+        for (cat in Category.entries) Significations.forCategory(cat).forEach { assertTrue("$cat $it", Significations.byId(it) != null) }
+        val mother = Significations.analyse(c, Significations.byId("mother")!!)
+        assertTrue(mother.lines.any { it.citation.location.contains("st. 22-25") })
+        assertTrue(RuleEngine.evaluate(c, Category.JOB).findings.any { it.id == "hq-summary" })
+    }
+}

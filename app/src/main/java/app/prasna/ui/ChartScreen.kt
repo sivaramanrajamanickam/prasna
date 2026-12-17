@@ -105,6 +105,7 @@ fun ChartDetails(c: PrasnaChart, style: ChartStyle, tamil: Boolean, degrees: Boo
         OutlinedButton(onClick = { showHouses = !showHouses }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (showHouses) "Hide key points and house by house" else "Key points and house by house") }
         if (showHouses) {
             KeyPointsSection(c, app.prasna.core.Category.GENERAL, onCite)
+            HouseAreasTab(c, emptyList(), onCite)
             HouseByHouseSection(c, emptyList(), onCite)
         }
     }

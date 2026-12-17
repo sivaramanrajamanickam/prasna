@@ -230,7 +230,7 @@ object Houses {
                 val good = benefic(pi.planet) || (h in setOf(3, 6, 10, 11) && !benefic(pi.planet))
                 val bad = !benefic(pi.planet) && h !in setOf(3, 6, 10, 11)
                 val dig = if (pi.dignityScore >= 3) ", ${pi.dignity.lowercase()} (stronger results)" else if (pi.dignityScore <= -4) ", debilitated (weaker results)" else ""
-                lines += HouseLine("${pi.planet.english} here$dig: " + PLANET_IN_HOUSE[pi.planet]!![h - 1], if (good) 1 else if (bad) -1 else 0, PHD8)
+                lines += HouseLine("${pi.planet.english} here$dig: " + PLANET_IN_HOUSE[pi.planet]!![h - 1] + " By area: " + Significations.effectsOf(h, pi.planet, benefic(pi.planet)) + ".", if (good) 1 else if (bad) -1 else 0, PHD8)
             }
             // Lord placement.
             val (lt, lw) = lordPlacement(h, lp.house)
@@ -251,7 +251,7 @@ object Houses {
                     Knowledge.relation(a.planet, lord) == Relation.FRIEND -> { txt = "Malefic ${a.planet.english} aspects, but is a friend of the lord ${lord.english}: mixed, some effort needed."; w = 0 }
                     else -> { txt = "Malefic ${a.planet.english} aspects the house: obstacles, delay or harm to its matters."; w = -1 }
                 }
-                lines += HouseLine(txt, w, ASP)
+                lines += HouseLine(txt + " By area: " + Significations.effectsOf(h, a.planet, benefic(a.planet)) + ".", w, ASP)
             }
             // Parvai on the lord.
             val onLord = nine.filter { it.planet != lord && lp.house in c.vedicAspects[it.planet].orEmpty() }

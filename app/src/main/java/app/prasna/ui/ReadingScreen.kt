@@ -51,6 +51,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
     var tagInfo by remember { mutableStateOf<String?>(null) }
     var showChart by remember { mutableStateOf(false) }
     var showHouses by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (r == null) { BackBar("Reading", nav.back); Text("This reading was deleted.", Modifier.padding(16.dp)); return }
 
@@ -68,6 +69,22 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
             Text("${r.category.label} · ${fmtTime(r.chart, r.chart.utcMillis, "d MMM yyyy, h:mm a")} · ${r.chart.place.name}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Lagna ${r.chart.lagnaSign.english} · Moon ${r.chart.panchanga.nakshatraName} · Hora ${r.chart.panchanga.horaLord.english}" + (r.chart.arudha?.let { " · Arudha ${it.english}" } ?: ""), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+            androidx.compose.material3.TabRow(selectedTabIndex = tab, modifier = Modifier.padding(top = 10.dp)) {
+                listOf("Answer", "Hidden question", "Houses").forEachIndexed { i, t ->
+                    androidx.compose.material3.Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontSize = 13.sp) })
+                }
+            }
+            if (tab == 1) {
+                val hq = r.findings.filter { it.id.startsWith("hq-") }.ifEmpty { app.prasna.core.HiddenQuestion.findings(r.chart, app.prasna.core.QueryContext()) }
+                SectionTitle("What may be on the querent's mind")
+                Text("Read for every question, even when nothing is written. Confirm with the querent before relying on it.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                hq.forEach { f -> FindingCard(f) { cite = it } }
+            }
+            if (tab == 2) {
+                HouseAreasTab(r.chart, r.category.karya) { cite = it }
+                HouseByHouseSection(r.chart, r.category.karya) { cite = it }
+            }
+            if (tab == 0) {
             VerdictCard("Classical Prasna (built-in rulebook)", r.verdict)
             VerdictCard("KP horary", r.kpVerdict)
             r.tamilVerdict?.let { VerdictCard("Tamil Jamakkol", it) }
@@ -99,13 +116,16 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
                 }
             }
 
+            r.findings.firstOrNull { it.id == "hq-summary" }?.let { f ->
+                SectionTitle("Hidden question (in brief)")
+                InfoCard(Modifier.clickable { tab = 1 }) { Text(f.detail, fontSize = 14.sp); Text("Open the Hidden question tab for every clue.", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary) }
+            }
+            QuestionAreasSection(r.chart, r.category) { cite = it }
             KeyPointsSection(r.chart, r.category) { cite = it }
-            OutlinedButton(onClick = { showHouses = !showHouses }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (showHouses) "Hide house by house" else "Show house by house") }
-            if (showHouses) HouseByHouseSection(r.chart, r.category.karya) { cite = it }
 
             SectionTitle("Why: every rule applied, with its source")
             SystemTag.entries.forEach { sys ->
-                val fs = r.findings.filter { it.system == sys }
+                val fs = r.findings.filter { it.system == sys && !it.id.startsWith("hq-") }
                 if (fs.isNotEmpty()) {
                     Text(sys.label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp))
                     fs.forEach { f -> FindingCard(f) { cite = it } }
@@ -114,6 +134,7 @@ fun ReadingScreen(vm: MainViewModel, nav: Nav, id: String) {
 
             OutlinedButton(onClick = { showChart = !showChart }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(if (showChart) "Hide the chart" else "Show the full chart") }
             if (showChart) ChartDetails(r.chart, vm.chartStyle, vm.showTamil, vm.showDegrees, { cite = it }, houseByHouse = false) { nav.push(Screen.Verify(r.id)) }
+            }
             Spacer(Modifier.height(32.dp))
         }
     }
